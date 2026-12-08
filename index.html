@@ -1,405 +1,213 @@
 <!DOCTYPE html>
-<html lang="ro">
+<html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SlimSmart AI</title>
-
-<style>
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #FAF8F1;
-  color: #26332D;
-}
-
-header {
-  background: #174C3A;
-  color: white;
-  text-align: center;
-  padding: 30px 15px;
-}
-
-header h1 {
-  margin: 10px 0;
-}
-
-.card {
-  background: white;
-  max-width: 550px;
-  margin: 20px auto;
-  padding: 25px;
-  border-radius: 15px;
-  box-shadow: 0 3px 12px #00000015;
-}
-
-label {
-  display: block;
-  margin-top: 18px;
-  font-weight: bold;
-}
-
-input, select {
-  width: 100%;
-  padding: 12px;
-  margin-top: 7px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  font-size: 16px;
-}
-
-button {
-  width: 100%;
-  background: #69B87A;
-  color: #174C3A;
-  border: none;
-  padding: 15px;
-  border-radius: 10px;
-  font-size: 17px;
-  font-weight: bold;
-  margin-top: 22px;
-  cursor: pointer;
-}
-
-#calculator {
-  display: none;
-}
-
-#rezultat {
-  margin-top: 20px;
-  line-height: 1.7;
-}
-
-@media (max-width: 600px) {
-  .card {
-    margin: 15px;
-    padding: 20px;
-  }
-}
-</style>
+<meta name="description" content="SlimSmart AI: calculadora de calorías, menú semanal personalizado, lista de la compra y seguimiento de peso. Funciona sin conexión.">
+<meta name="theme-color" content="#174C3A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="css/styles.css">
 </head>
-
 <body>
 
-<header>
-  <h1>🌿 SlimSmart AI</h1>
-  <p>Slăbește inteligent. Mănâncă echilibrat.</p>
+<header class="topbar">
+  <div class="brand">🌿 SlimSmart AI</div>
+  <button id="installBtn" class="chip" hidden data-i18n="install"></button>
 </header>
 
-<main>
+<main id="app">
 
-<section class="card" id="start">
-  <h2>Bine ai venit!</h2>
-  <p>Descoperă necesarul tău caloric estimativ.</p>
-  <button type="button" onclick="incepe()">
-    Începe acum
-  </button>
-</section>
-
-<section class="card" id="calculator">
-
-  <h2>Calculator de calorii</h2>
-
-  <label for="varsta">Vârsta</label>
-  <input id="varsta" type="number"
-         min="18" max="100">
-
-  <label for="greutate">Greutate actuală (kg)</label>
-  <input id="greutate" type="number"
-         min="30" max="350" step="0.1">
-
-  <label for="inaltime">Înălțime (cm)</label>
-  <input id="inaltime" type="number"
-         min="100" max="250">
-
-  <label for="sex">Parametru pentru calcul</label>
-  <select id="sex">
-    <option value="f">Formula feminină</option>
-    <option value="m">Formula masculină</option>
-  </select>
-
-  <label for="obiectiv">Obiectivul meu</label>
-  <select id="obiectiv">
-    <option value="slabire">Slăbire sănătoasă</option>
-    <option value="mentinere">Menținerea greutății</option>
-    <option value="echilibrat">Alimentație echilibrată</option>
-  </select>
-
-  <label for="greutateDorita">
-    Greutatea dorită (kg)
-  </label>
-  <input id="greutateDorita"
-         type="number"
-         min="30" max="350"
-         step="0.1"
-         placeholder="Exemplu: 75">
-
-  <label for="activitate">Activitate fizică</label>
-  <select id="activitate">
-    <option value="1.2">Sedentar</option>
-    <option value="1.375">Activitate ușoară</option>
-    <option value="1.55">Activitate moderată</option>
-    <option value="1.725">Activitate intensă</option>
-  </select>
-
-  <button type="button" onclick="calculeaza()">
-    Calculează
-  </button>
-
-  <div id="rezultat" aria-live="polite"></div>
-
-</section>
-
-  <section class="card" id="planAlimentar">
-
-  <h2>🥗 Planul meu alimentar</h2>
-
-  <p>
-    Organizează mesele pentru următoarele 7 zile.
-  </p>
-
-  <label for="ziMeniu">Alege ziua</label>
-
-  <select id="ziMeniu" onchange="schimbaMeniul()">
-    <option value="1">Luni</option>
-    <option value="2">Marți</option>
-    <option value="3">Miercuri</option>
-    <option value="4">Joi</option>
-    <option value="5">Vineri</option>
-    <option value="6">Sâmbătă</option>
-    <option value="7">Duminică</option>
-  </select>
-
-  <p>
-    Aici vor apărea mesele, ingredientele,
-    gramajele și kilocaloriile.
-  </p>
-
-<div id="meniuLuni">
-
-<h3>🥗 Luni – Meniu demonstrativ</h3>
-
-<h4>Mic dejun</h4>
-<p>
-Iaurt natural: 200 g<br>
-Fulgi de ovăz: 50 g<br>
-Banană: 100 g
-</p>
-
-<h4>Gustare</h4>
-<p>
-Măr: 150 g
-</p>
-
-<h4>Prânz</h4>
-<p>
-Piept de pui: 150 g<br>
-Orez: 70 g<br>
-Broccoli: 200 g
-</p>
-
-<h4>Cină</h4>
-<p>
-Ouă: 2 bucăți<br>
-Cartofi: 200 g<br>
-Salată verde: 100 g
-</p>
-
-<p>
-<strong>Notă:</strong>
-Cantitățile sunt demonstrative.
-Valorile calorice vor fi calculate ulterior
-dintr-o bază de date nutrițională verificată.
-</p>
-</div>
-    
-<div id="meniuMarti" style="display:none;">
-
-<h3>🥗 Marți – Meniu demonstrativ</h3>
-
-<h4>Mic dejun</h4>
-<p>
-Ouă: 2 bucăți<br>
-Pâine integrală: 60 g<br>
-Roșii: 150 g
-</p>
-
-<h4>Gustare</h4>
-<p>
-Iaurt natural: 200 g<br>
-Măr: 150 g
-</p>
-
-<h4>Prânz</h4>
-<p>
-Piept de pui: 150 g<br>
-Cartofi: 250 g<br>
-Morcovi: 150 g
-</p>
-
-<h4>Cină</h4>
-<p>
-Ton în suc propriu: 100 g<br>
-Orez: 70 g<br>
-Salată verde: 150 g
-</p>
-
-<p>
-<strong>Important:</strong>
-Acesta este un meniu demonstrativ,
-nu un plan personalizat de slăbire.
-Gramajele sunt orientative.
-Kilocaloriile vor fi calculate ulterior
-folosind date nutriționale verificate.
-</p>
-
-</div>
-
-<div id="meniuMiercuri" style="display:none;">
-
-<h3>🥗 Miercuri – Meniu demonstrativ</h3>
-
-<h4>Mic dejun</h4>
-<p>
-Iaurt natural: 200 g<br>
-Fulgi de ovăz: 50 g<br>
-Măr: 150 g
-</p>
-
-<h4>Gustare</h4>
-<p>
-Banană: 100 g
-</p>
-
-<h4>Prânz</h4>
-<p>
-Piept de curcan: 150 g<br>
-Orez: 70 g<br>
-Broccoli: 200 g
-</p>
-
-<h4>Cină</h4>
-<p>
-Pește la cuptor: 150 g<br>
-Cartofi: 200 g<br>
-Salată verde: 100 g
-</p>
-
-<p>
-<strong>Important:</strong>
-Acesta este un meniu demonstrativ.
-Cantitățile sunt orientative, nu personalizate.
-</p>
-
-</div>
-    
-  <p>
-    Lista de cumpărături va fi generată
-    pe baza ingredientelor necesare.
-  </p>
-
+  <!-- Bienvenida -->
+  <section class="view" id="view-welcome">
+    <div class="hero">
+      <div class="hero-icon">🌿</div>
+      <h1>SlimSmart AI</h1>
+      <p class="lead" data-i18n="tagline"></p>
+    </div>
+    <div class="card">
+      <h2 data-i18n="welcomeTitle"></h2>
+      <p data-i18n="welcomeText"></p>
+      <label for="langWelcome" data-i18n="language"></label>
+      <select id="langWelcome" class="langSelect">
+        <option value="es">Español</option>
+        <option value="ro">Română</option>
+        <option value="en">English</option>
+      </select>
+      <button class="btn" id="startBtn" data-i18n="start"></button>
+    </div>
   </section>
+
+  <!-- Hoy -->
+  <section class="view" id="view-today" hidden>
+    <h1 data-i18n="todayTitle"></h1>
+    <div class="card ring-card">
+      <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="52" class="ring-bg"/>
+        <circle cx="60" cy="60" r="52" class="ring-fg" id="ringFg"/>
+      </svg>
+      <div class="ring-text">
+        <div class="ring-big" id="ringRemaining">0</div>
+        <div class="ring-small" data-i18n="remaining"></div>
+      </div>
+      <div class="ring-stats">
+        <div><span data-i18n="eaten"></span><strong id="todayEaten">0</strong></div>
+        <div><span data-i18n="targetKcal"></span><strong id="todayTarget">0</strong></div>
+      </div>
+    </div>
+
+    <div class="card coach">
+      <h2>🤖 <span data-i18n="coachTitle"></span></h2>
+      <ul id="coachList"></ul>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="todayMeals"></h2>
+      <p class="muted" data-i18n="markEaten"></p>
+      <div id="todayMeals"></div>
+    </div>
+
+    <div class="card">
+      <h2>💧 <span data-i18n="waterTitle"></span></h2>
+      <div class="water" id="waterRow"></div>
+      <p class="muted"><span id="waterCount">0</span> / <span id="waterGoal">8</span> <span data-i18n="glasses"></span></p>
+    </div>
+
+    <div class="card">
+      <h2>⚖️ <span data-i18n="quickWeight"></span></h2>
+      <form class="inline" id="quickWeightForm">
+        <input id="quickWeight" type="number" min="30" max="350" step="0.1" inputmode="decimal" placeholder="kg" required>
+        <button class="btn small" type="submit" data-i18n="add"></button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Menú -->
+  <section class="view" id="view-plan" hidden>
+    <h1 data-i18n="planTitle"></h1>
+    <p class="muted" id="planIntro"></p>
+    <div class="daytabs" id="dayTabs" role="tablist"></div>
+    <div id="planDay"></div>
+  </section>
+
+  <!-- Compra -->
+  <section class="view" id="view-shop" hidden>
+    <h1 data-i18n="shopTitle"></h1>
+    <p class="muted" data-i18n="shopIntro"></p>
+    <div class="card">
+      <ul class="shop" id="shopList"></ul>
+      <div class="row">
+        <button class="btn ghost" id="shopReset" data-i18n="shopReset"></button>
+        <button class="btn" id="shopCopy" data-i18n="shopShare"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Progreso -->
+  <section class="view" id="view-progress" hidden>
+    <h1 data-i18n="progressTitle"></h1>
+    <div class="card">
+      <div class="stats3" id="progressStats"></div>
+      <div id="chartWrap"></div>
+    </div>
+    <div class="card">
+      <form class="inline" id="weightForm">
+        <input id="weightDate" type="date" required>
+        <input id="weightValue" type="number" min="30" max="350" step="0.1" inputmode="decimal" placeholder="kg" required>
+        <button class="btn small" type="submit" data-i18n="add"></button>
+      </form>
+      <table class="log" id="weightTable"></table>
+    </div>
+  </section>
+
+  <!-- Perfil -->
+  <section class="view" id="view-profile" hidden>
+    <h1 data-i18n="profileTitle"></h1>
+    <form class="card" id="profileForm" novalidate>
+      <div class="grid2">
+        <div>
+          <label for="age" data-i18n="age"></label>
+          <input id="age" type="number" min="18" max="100" inputmode="numeric" required>
+        </div>
+        <div>
+          <label for="sex" data-i18n="formula"></label>
+          <select id="sex">
+            <option value="f" data-i18n="female"></option>
+            <option value="m" data-i18n="male"></option>
+          </select>
+        </div>
+        <div>
+          <label for="weight" data-i18n="weight"></label>
+          <input id="weight" type="number" min="30" max="350" step="0.1" inputmode="decimal" required>
+        </div>
+        <div>
+          <label for="height" data-i18n="height"></label>
+          <input id="height" type="number" min="100" max="250" inputmode="numeric" required>
+        </div>
+      </div>
+
+      <label for="goal" data-i18n="goal"></label>
+      <select id="goal">
+        <option value="lose" data-i18n="goalLose"></option>
+        <option value="maintain" data-i18n="goalMaintain"></option>
+        <option value="balanced" data-i18n="goalBalanced"></option>
+      </select>
+
+      <label for="target" data-i18n="targetWeight"></label>
+      <input id="target" type="number" min="30" max="350" step="0.1" inputmode="decimal" data-i18n-ph="targetPh">
+
+      <label for="activity" data-i18n="activity"></label>
+      <select id="activity">
+        <option value="1.2" data-i18n="act12"></option>
+        <option value="1.375" data-i18n="act1375"></option>
+        <option value="1.55" data-i18n="act155"></option>
+        <option value="1.725" data-i18n="act1725"></option>
+        <option value="1.9" data-i18n="act19"></option>
+      </select>
+
+      <button class="btn" type="submit" data-i18n="save"></button>
+      <p class="error" id="profileError" role="alert"></p>
+    </form>
+
+    <div class="card" id="results" hidden aria-live="polite"></div>
+
+    <div class="card">
+      <h2 data-i18n="settingsTitle"></h2>
+      <label for="langSettings" data-i18n="language"></label>
+      <select id="langSettings" class="langSelect">
+        <option value="es">Español</option>
+        <option value="ro">Română</option>
+        <option value="en">English</option>
+      </select>
+      <div class="row">
+        <button class="btn ghost" id="exportBtn" data-i18n="export"></button>
+        <label class="btn ghost filebtn"><span data-i18n="import"></span><input type="file" id="importFile" accept="application/json" hidden></label>
+      </div>
+      <button class="btn danger" id="resetBtn" data-i18n="reset"></button>
+      <p class="muted small" data-i18n="about"></p>
+    </div>
+  </section>
+
 </main>
 
-<script>
-function incepe() {
-  document.getElementById("start").style.display = "none";
-  document.getElementById("calculator").style.display = "block";
-}
+<nav class="tabbar" id="tabbar" hidden>
+  <button data-view="today"><span>🏠</span><small data-i18n="navToday"></small></button>
+  <button data-view="plan"><span>🥗</span><small data-i18n="navPlan"></small></button>
+  <button data-view="shop"><span>🛒</span><small data-i18n="navShop"></small></button>
+  <button data-view="progress"><span>📈</span><small data-i18n="navProgress"></small></button>
+  <button data-view="profile"><span>👤</span><small data-i18n="navProfile"></small></button>
+</nav>
 
-function calculeaza() {
-  const v = Number(document.getElementById("varsta").value);
-  const g = Number(document.getElementById("greutate").value);
-  const h = Number(document.getElementById("inaltime").value);
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  const s = document.getElementById("sex").value;
-  const a = Number(document.getElementById("activitate").value); 
-  const obiectiv = document.getElementById("obiectiv").value;
-
-  const doritaText =
-    document.getElementById("greutateDorita").value;
-
-  const rezultat = document.getElementById("rezultat");
-
-  if (
-    document.getElementById("varsta").value.trim() === "" ||
-    document.getElementById("greutate").value.trim() === "" ||
-    document.getElementById("inaltime").value.trim() === "" ||
-    !Number.isInteger(v) || v < 18 || v > 100 ||
-    !Number.isFinite(g) || g < 30 || g > 350 ||
-    !Number.isFinite(h) || h < 100 || h > 250
-  ) {
-    rezultat.textContent =
-      "Introdu date valide în toate câmpurile obligatorii.";
-    return;
-  }
-
-  let dorita = null;
-
-  if (doritaText.trim() !== "") {
-    dorita = Number(doritaText);
-
-    if (
-      !Number.isFinite(dorita) ||
-      dorita < 30 ||
-      dorita > 350
-    ) {
-      rezultat.textContent =
-        "Introdu o greutate dorită validă.";
-      return;
-    }
-  }
-
-  const baza = 10 * g + 6.25 * h - 5 * v;
-  const bmr = baza + (s === "m" ? 5 : -161);
-  const mentinere = Math.round(bmr * a);
-
-  const obiective = {
-    slabire: "Slăbire sănătoasă",
-    mentinere: "Menținerea greutății",
-    echilibrat: "Alimentație echilibrată"
-  };
-
-  let mesaj =
-    "<strong>Metabolism bazal estimat:</strong> " +
-    Math.round(bmr) + " kcal/zi<br>" +
-    "<strong>Necesar pentru menținere:</strong> " +
-    mentinere + " kcal/zi<br>" +
-    "<strong>Obiectiv:</strong> " +
-    obiective[obiectiv];
-
-  if (dorita !== null) {
-    mesaj +=
-      "<br><strong>Greutatea dorită:</strong> " +
-      dorita + " kg";
-  }
-
-  mesaj +=
-    "<br><br>Valorile sunt estimative. " +
-    "Aplicația nu stabilește încă un deficit caloric " +
-    "sau un plan medical de slăbire.";
-
-  rezultat.innerHTML = mesaj;
-}
-</script>
-
-<script>
-
-function schimbaMeniul() {
-  const zi = document.getElementById("ziMeniu").value;
-
-  const luni = document.getElementById("meniuLuni");
-  const marti = document.getElementById("meniuMarti");
-
-  luni.style.display = zi === "1" ? "block" : "none";
-  marti.style.display = zi === "2" ? "block" : "none";
-}
-
-</script>
-  
+<script src="js/data.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
