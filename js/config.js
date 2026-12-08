@@ -4,7 +4,7 @@
  * ===================================================================== */
 (function (root) {
   const CONFIG = {
-    appUrl: "https://crissdj22-blip.github.io/SlimSmart-AI/",
+    appUrl: "https://crissdj22-blip.github.io/Meniora/",
 
     // Moneda y precios (pago único, SIN renovación automática).
     currency: "EUR",

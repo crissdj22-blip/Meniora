@@ -42,7 +42,7 @@ npm test             # pruebas de la lógica de cálculo
 
 El repositorio es público y tiene GitHub Pages activado:
 1. **Settings → Pages → Build and deployment → Source: "Deploy from a branch"**, rama `main`, carpeta `/ (root)`.
-2. Cada cambio en `main` se publica en **https://crissdj22-blip.github.io/SlimSmart-AI/** en 1–2 minutos.
+2. Cada cambio en `main` se publica en **https://crissdj22-blip.github.io/Meniora/** en 1–2 minutos.
 3. En el móvil: abre el enlace → **"Instalar app"** (Android/Chrome) o **Compartir → Añadir a pantalla de inicio** (iPhone/Safari).
 
 > En iPhone, la app instalada en la pantalla de inicio tiene su propio almacenamiento: para activar Premium allí, pega el código dentro de la app (el enlace abre Safari).
