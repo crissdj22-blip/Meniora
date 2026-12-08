@@ -1,10 +1,14 @@
 /* SlimSmart AI — service worker: funciona sin conexión. */
-const CACHE = "slimsmart-v1.0.0";
+const CACHE = "slimsmart-v2.0.0";
 const ASSETS = [
   "./",
   "./index.html",
   "./css/styles.css",
+  "./js/config.js",
   "./js/data.js",
+  "./js/license.js",
+  "./js/i18n-plans.js",
+  "./legal.html",
   "./js/calc.js",
   "./js/i18n.js",
   "./js/app.js",

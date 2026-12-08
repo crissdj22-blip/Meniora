@@ -47,7 +47,7 @@
       export: "Exportar datos", import: "Importar datos", reset: "Borrar todos los datos",
       confirmReset: "¿Seguro que quieres borrar todos tus datos?", imported: "Datos importados.", importError: "Archivo no válido.",
       install: "Instalar app", offline: "Funciona sin conexión",
-      about: "SlimSmart AI v1.0 · Datos nutricionales aproximados (USDA FoodData Central).",
+      about: "SlimSmart AI v2.0 · Datos nutricionales aproximados (USDA FoodData Central).",
       tips: [
         "Empieza cada comida con verduras: sacian y aportan pocas calorías.",
         "Intenta incluir una fuente de proteína en cada comida para controlar el apetito.",
@@ -113,7 +113,7 @@
       export: "Exportă datele", import: "Importă datele", reset: "Șterge toate datele",
       confirmReset: "Sigur vrei să ștergi toate datele?", imported: "Date importate.", importError: "Fișier invalid.",
       install: "Instalează aplicația", offline: "Funcționează offline",
-      about: "SlimSmart AI v1.0 · Date nutriționale aproximative (USDA FoodData Central).",
+      about: "SlimSmart AI v2.0 · Date nutriționale aproximative (USDA FoodData Central).",
       tips: [
         "Începe fiecare masă cu legume: sățioase și cu puține calorii.",
         "Include o sursă de proteine la fiecare masă pentru a controla pofta de mâncare.",
@@ -179,7 +179,7 @@
       export: "Export data", import: "Import data", reset: "Delete all data",
       confirmReset: "Are you sure you want to delete all your data?", imported: "Data imported.", importError: "Invalid file.",
       install: "Install app", offline: "Works offline",
-      about: "SlimSmart AI v1.0 · Approximate nutrition data (USDA FoodData Central).",
+      about: "SlimSmart AI v2.0 · Approximate nutrition data (USDA FoodData Central).",
       tips: [
         "Start each meal with vegetables: filling and low in calories.",
         "Include a protein source in every meal to keep hunger in check.",

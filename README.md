@@ -6,15 +6,30 @@ App web instalable (PWA) que funciona **sin conexión** en Android, iPhone y ord
 
 ## Funciones
 
-- **Perfil y cálculo**: metabolismo basal (Mifflin–St Jeor), gasto diario, objetivo calórico (déficit de 500 kcal con mínimo de seguridad de 1200/1500 kcal), IMC, agua recomendada, macronutrientes y tiempo estimado hasta el peso deseado.
-- **Avisos de seguridad**: sin déficit si hay bajo peso; aviso si el peso deseado es poco saludable.
-- **Menú semanal de 7 días** con cantidades ajustadas automáticamente a tus calorías, kcal por alimento y por día.
-- **Hoy**: anillo de calorías, marcar comidas hechas, contador de agua, registro rápido de peso.
-- **SmartCoach**: consejos según tu día (calorías restantes, agua, tendencia de peso).
-- **Lista de la compra** de la semana, marcable y para compartir/copiar.
-- **Progreso**: gráfico de peso con línea objetivo e historial.
-- **Idiomas**: español, rumano e inglés.
-- Exportar/importar datos (JSON), modo oscuro automático.
+| | Gratis | Premium (Mensual / Trimestral / Anual) |
+|---|---|---|
+| Calculadora de calorías, IMC, macros y agua | ✓ | ✓ |
+| Registro diario: comidas, agua y peso | ✓ | ✓ |
+| Menú ajustado a tus calorías | 3 días | 7 días |
+| Lista de la compra semanal | | ✓ |
+| SmartCoach personalizado | | ✓ |
+| Gráfico de progreso | | ✓ |
+
+- Idiomas: **español, rumano e inglés**. Funciona sin conexión. Modo oscuro automático.
+- **Pago único, sin renovación automática.** La app avisa 7, 3 y 1 día antes del final (aviso emergente + banner + recordatorio opcional en el calendario). Al terminar vuelve sola al plan Gratis, sin cobros y conservando los datos.
+
+## Vender planes (sin servidor, sin coste fijo)
+
+1. **Crea un enlace de pago único** por plan en tu proveedor (Stripe Payment Links, PayPal, Revolut…). Configúralo como *pago único*, nunca como suscripción.
+2. Edita **`js/config.js`**: pega los enlaces en `paymentLinks`, pon tu `contactEmail`, `sellerName` y, si quieres, cambia los precios.
+3. Cuando recibas un pago, abre **`/admin.html`** en tu navegador, carga tu archivo `slimsmart-clave-privada.json`, elige el plan y pulsa *Generar código*. Copia el mensaje (ya trae enlace + código + fecha de fin) y envíaselo al cliente.
+4. El cliente abre el enlace o pega el código en **Planes → Tengo un código**. La app comprueba la firma digital sin conexión.
+
+🔐 **La clave privada nunca se sube a GitHub** (está en `.gitignore`). Guárdala en un lugar seguro: quien la tenga puede crear códigos. Si la pierdes, en `admin.html` puedes generar unas nuevas.
+
+Alternativa por terminal: `node tools/license-cli.js issue slimsmart-clave-privada.json quarter`.
+
+**Límites honestos de este sistema sin servidor:** la activación es manual (tú envías el código tras cada pago); un usuario con conocimientos técnicos podría saltarse el bloqueo modificando la app o el reloj del dispositivo, y un código podría compartirse hasta su fecha de fin. Para automatizarlo más adelante se puede añadir un pequeño servidor (p. ej. Cloudflare Workers, plan gratuito) que reciba el aviso de pago y envíe el código solo.
 
 ## Probar en local
 
@@ -23,18 +38,17 @@ npm start            # abre http://localhost:8080
 npm test             # pruebas de la lógica de cálculo
 ```
 
-## Publicar (para que se pueda descargar/instalar)
+## Publicar gratis (GitHub Pages)
 
-### 1. GitHub Pages (gratis)
-1. Fusiona esta rama en `main`.
-2. En GitHub: **Settings → Pages → Source: GitHub Actions**.
-3. Cada push a `main` ejecuta las pruebas y publica en `https://<usuario>.github.io/SlimSmart-AI/`.
-4. Desde el móvil, abre ese enlace → **"Instalar app"** (Android/Chrome) o **Compartir → Añadir a pantalla de inicio** (iPhone/Safari).
+El repositorio es público y tiene GitHub Pages activado:
+1. **Settings → Pages → Build and deployment → Source: "Deploy from a branch"**, rama `main`, carpeta `/ (root)`.
+2. Cada cambio en `main` se publica en **https://crissdj22-blip.github.io/SlimSmart-AI/** en 1–2 minutos.
+3. En el móvil: abre el enlace → **"Instalar app"** (Android/Chrome) o **Compartir → Añadir a pantalla de inicio** (iPhone/Safari).
 
-### 2. Google Play Store (opcional)
-1. Con la web ya publicada, entra en <https://www.pwabuilder.com>, pega la URL y elige **Android**.
-2. Descarga el paquete `.aab` generado y súbelo a Google Play Console (cuenta de desarrollador: pago único de 25 $).
-3. Al ser una app de salud, Play pedirá una política de privacidad: la app no recoge datos, todo queda en el dispositivo.
+> En iPhone, la app instalada en la pantalla de inicio tiene su propio almacenamiento: para activar Premium allí, pega el código dentro de la app (el enlace abre Safari).
+
+### Google Play (opcional)
+Con la web publicada, ve a <https://www.pwabuilder.com>, pega la URL y genera el paquete Android para subirlo a Play Console (cuenta de desarrollador: 25 $ una vez). Ten en cuenta que Google Play exige su propio sistema de cobro para contenido digital dentro de apps.
 
 ## Estructura
 
@@ -43,6 +57,12 @@ index.html            interfaz
 css/styles.css        estilos (claro/oscuro)
 js/data.js            alimentos (kcal/macros por 100 g) y plantillas de menú
 js/calc.js            cálculos (probados en tests/)
+js/config.js          ⚙️ precios, enlaces de pago, correo, clave pública
+js/license.js         códigos de activación firmados (ECDSA P-256)
+js/i18n-plans.js      textos de planes y avisos es/ro/en
+admin.html            panel del propietario para generar códigos
+legal.html            términos y privacidad (es/ro/en)
+tools/license-cli.js  generar claves/códigos desde terminal
 js/i18n.js            textos es/ro/en
 js/app.js             lógica de la interfaz y almacenamiento local
 sw.js                 funcionamiento sin conexión

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>SlimSmart AI — Panel del propietario</title>
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  body { padding-bottom: 30px; }
+  textarea { width: 100%; min-height: 90px; padding: 10px; border-radius: 10px; border: 1px solid #cfd3cc; font: 14px/1.4 ui-monospace, monospace; margin-top: 6px; }
+  .ok { color: var(--green-700); font-weight: 700; }
+  code { word-break: break-all; }
+</style>
+</head>
+<body>
+<header class="topbar"><div class="brand">🔑 SlimSmart AI · Panel del propietario</div></header>
+<main>
+  <div class="card">
+    <h2>1. Carga tu clave privada</h2>
+    <p class="muted small">Es el archivo <code>slimsmart-clave-privada.json</code>. Se usa solo en este navegador: no se envía a ningún sitio. Sin ella nadie puede crear códigos válidos.</p>
+    <label class="btn ghost filebtn">Elegir archivo de clave privada<input type="file" id="keyFile" accept=".json,application/json" hidden></label>
+    <p id="keyStatus" class="muted"></p>
+  </div>
+
+  <div class="card">
+    <h2>2. Genera el código del cliente</h2>
+    <p class="muted small">Hazlo <strong>después</strong> de comprobar que el pago ha llegado.</p>
+    <label for="plan">Plan pagado</label>
+    <select id="plan"></select>
+    <label for="start">Fecha de inicio</label>
+    <input type="date" id="start">
+    <p class="muted small">Si el cliente aún tiene un plan activo, pon como inicio el día siguiente a su fecha final para que no pierda días.</p>
+    <label for="lang">Idioma del mensaje para el cliente</label>
+    <select id="lang"><option value="es">Español</option><option value="ro">Română</option><option value="en">English</option></select>
+    <button class="btn" id="gen" disabled>Generar código</button>
+    <div id="out" hidden>
+      <p class="ok" id="validity"></p>
+      <label>Mensaje listo para enviar (correo, WhatsApp…)</label>
+      <textarea id="message" readonly></textarea>
+      <div class="row">
+        <button class="btn ghost" id="copyMsg">Copiar mensaje</button>
+        <button class="btn ghost" id="copyCode">Copiar solo el código</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Claves nuevas (solo si pierdes la clave privada)</h2>
+    <p class="muted small">Genera un par de claves nuevo. Después tendrás que pegar la clave pública en <code>js/config.js</code> → <code>licensePublicKey</code> y publicar. <strong>Los códigos ya emitidos dejarán de funcionar</strong> en las instalaciones que se actualicen.</p>
+    <button class="btn danger" id="newKeys">Generar claves nuevas</button>
+    <div id="newKeysOut" hidden>
+      <label>Clave pública (pégala en js/config.js)</label>
+      <textarea id="pubOut" readonly></textarea>
+    </div>
+  </div>
+  <p class="center small"><a href="index.html">← Volver a la app</a></p>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="js/config.js"></script>
+<script src="js/license.js"></script>
+<script>
+(function () {
+  const CFG = window.SS_CONFIG, L = window.SS_LICENSE, $ = (id) => document.getElementById(id);
+  let priv = null, lastCode = "";
+  const names = { es: { month: "Mensual", quarter: "Trimestral", year: "Anual" }, ro: { month: "Lunar", quarter: "Trimestrial", year: "Anual" }, en: { month: "Monthly", quarter: "Quarterly", year: "Yearly" } };
+  const toast = (m) => { const el = $("toast"); el.textContent = m; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2200); };
+
+  Object.keys(CFG.plans).forEach((id) => {
+    const o = document.createElement("option");
+    o.value = id;
+    o.textContent = names.es[id] + " — " + CFG.plans[id].days + " días — " + CFG.plans[id].price.toLocaleString("es", { style: "currency", currency: CFG.currency });
+    $("plan").appendChild(o);
+  });
+  $("start").value = L.isoDate(new Date());
+
+  $("keyFile").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const k = JSON.parse(await f.text());
+      // Comprueba que la clave privada corresponde a la pública de la app.
+      const test = await L.issue(k, "month", 1);
+      const v = await L.verify(CFG.licensePublicKey, test);
+      if (!v.ok) throw new Error("La clave privada no corresponde a la clave pública de js/config.js.");
+      priv = k;
+      $("keyStatus").innerHTML = '<span class="ok">✓ Clave cargada y verificada.</span>';
+      $("gen").disabled = false;
+    } catch (err) {
+      $("keyStatus").textContent = "✗ " + (err.message || "Archivo no válido.");
+    }
+  });
+
+  const msgs = {
+    es: (n, d, link, code) => "¡Gracias por tu compra de SlimSmart AI " + n + "!\n\nPara activar tu plan, abre este enlace en el móvil donde usas la app:\n" + link + "\n\nO copia este código en Planes → \"Tengo un código de activación\":\n" + code + "\n\nTu plan Premium es válido hasta el " + d + " (incluido). Es un pago único: NO se renovará automáticamente. Al terminar volverás al plan Gratis sin ningún cobro.",
+    ro: (n, d, link, code) => "Mulțumim pentru achiziția SlimSmart AI " + n + "!\n\nPentru a activa planul, deschide acest link pe telefonul pe care folosești aplicația:\n" + link + "\n\nSau copiază acest cod în Planuri → \"Am un cod de activare\":\n" + code + "\n\nPlanul Premium este valabil până la " + d + " (inclusiv). Este o plată unică: NU se reînnoiește automat. La final vei reveni la planul Gratuit, fără nicio plată.",
+    en: (n, d, link, code) => "Thank you for buying SlimSmart AI " + n + "!\n\nTo activate your plan, open this link on the phone where you use the app:\n" + link + "\n\nOr paste this code in Plans → \"I have an activation code\":\n" + code + "\n\nYour Premium plan is valid until " + d + " (inclusive). It's a one-time payment: it will NOT renew automatically. When it ends you'll go back to the Free plan with no charge."
+  };
+
+  $("gen").addEventListener("click", async () => {
+    const plan = $("plan").value, lang = $("lang").value;
+    const start = new Date($("start").value + "T12:00:00");
+    if (isNaN(start)) return toast("Fecha no válida");
+    const code = await L.issue(priv, plan, CFG.plans[plan].days, start);
+    const v = await L.verify(CFG.licensePublicKey, code);
+    lastCode = code;
+    const d = new Date(v.expires + "T12:00:00").toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
+    const link = CFG.appUrl + "#activate=" + code;
+    $("validity").textContent = "✓ Código válido hasta el " + v.expires + " (incluido).";
+    $("message").value = msgs[lang](names[lang][plan], d, link, code);
+    $("out").hidden = false;
+  });
+
+  const copy = async (txt) => { try { await navigator.clipboard.writeText(txt); toast("Copiado"); } catch (e) { toast("No se pudo copiar"); } };
+  $("copyMsg").addEventListener("click", () => copy($("message").value));
+  $("copyCode").addEventListener("click", () => copy(lastCode));
+
+  $("newKeys").addEventListener("click", async () => {
+    if (!confirm("¿Seguro? Los códigos ya emitidos dejarán de funcionar cuando publiques la nueva clave pública.")) return;
+    const { privateJwk, publicJwk } = await L.generateKeyPair();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(privateJwk, null, 2)], { type: "application/json" }));
+    a.download = "slimsmart-clave-privada.json";
+    document.body.appendChild(a); a.click(); a.remove();
+    $("pubOut").value = JSON.stringify(publicJwk);
+    $("newKeysOut").hidden = false;
+    toast("Clave privada descargada. Guárdala en un lugar seguro.");
+  });
+})();
+</script>
+</body>
+</html>

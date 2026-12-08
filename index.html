@@ -23,6 +23,11 @@
 
 <main id="app">
 
+  <div class="banner" id="planBanner" hidden>
+    <span id="planBannerText"></span>
+    <button class="chip" data-goto="plans" data-i18n="seePlans"></button>
+  </div>
+
   <!-- Bienvenida -->
   <section class="view" id="view-welcome">
     <div class="hero">
@@ -99,7 +104,8 @@
   <section class="view" id="view-shop" hidden>
     <h1 data-i18n="shopTitle"></h1>
     <p class="muted" data-i18n="shopIntro"></p>
-    <div class="card">
+    <div id="shopLocked"></div>
+    <div class="card" id="shopCard">
       <ul class="shop" id="shopList"></ul>
       <div class="row">
         <button class="btn ghost" id="shopReset" data-i18n="shopReset"></button>
@@ -123,6 +129,26 @@
       </form>
       <table class="log" id="weightTable"></table>
     </div>
+  </section>
+
+  <!-- Planes -->
+  <section class="view" id="view-plans" hidden>
+    <h1 data-i18n="plansTitle"></h1>
+    <p class="muted" data-i18n="plansIntro"></p>
+    <div class="card status" id="planStatus"></div>
+    <div id="planCards"></div>
+    <div class="card">
+      <h2 data-i18n="haveCode"></h2>
+      <form class="inline" id="codeForm">
+        <input id="codeInput" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-ph="codePh" required>
+        <button class="btn small" type="submit" data-i18n="activate"></button>
+      </form>
+      <p class="error" id="codeMsg" role="alert"></p>
+      <p class="muted small" data-i18n="payNote"></p>
+      <p class="muted small" id="payContact"></p>
+      <p class="muted small" data-i18n="renewEarly"></p>
+    </div>
+    <p class="center"><a href="legal.html" data-i18n="legal"></a></p>
   </section>
 
   <!-- Perfil -->
@@ -190,6 +216,7 @@
       </div>
       <button class="btn danger" id="resetBtn" data-i18n="reset"></button>
       <p class="muted small" data-i18n="about"></p>
+      <p class="small"><a href="legal.html" data-i18n="legal"></a></p>
     </div>
   </section>
 
@@ -200,14 +227,27 @@
   <button data-view="plan"><span>🥗</span><small data-i18n="navPlan"></small></button>
   <button data-view="shop"><span>🛒</span><small data-i18n="navShop"></small></button>
   <button data-view="progress"><span>📈</span><small data-i18n="navProgress"></small></button>
+  <button data-view="plans"><span>⭐</span><small data-i18n="navPlans"></small></button>
   <button data-view="profile"><span>👤</span><small data-i18n="navProfile"></small></button>
 </nav>
 
+<dialog id="modal">
+  <h2 id="modalTitle"></h2>
+  <p id="modalBody"></p>
+  <div class="row">
+    <button class="btn ghost" id="modalPlans" data-i18n="seePlans"></button>
+    <button class="btn" id="modalOk" data-i18n="ok"></button>
+  </div>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="js/config.js"></script>
 <script src="js/data.js"></script>
 <script src="js/calc.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/i18n-plans.js"></script>
+<script src="js/license.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

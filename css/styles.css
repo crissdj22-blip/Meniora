@@ -15,6 +15,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body { margin: 0; }
 
@@ -223,4 +224,35 @@ input:focus, select:focus { outline: 2px solid var(--green-500); border-color: v
   .btn.ghost { color: #BFE5C9; }
   .daytabs button { color: var(--ink); }
   .btn.danger { background: #3A1F1A; color: #F0A898; }
+}
+
+/* ---------- Planes ---------- */
+.center { text-align: center; }
+a { color: var(--green-700); }
+.banner {
+  display: flex; align-items: center; gap: 10px; justify-content: space-between;
+  background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px;
+  padding: 10px 12px; margin: 8px 0; font-size: .92rem; font-weight: 600;
+}
+.banner .chip { flex: 0 0 auto; }
+.plan { position: relative; }
+.plan.current { outline: 3px solid var(--green-500); }
+.plan .price { font-size: 1.8rem; font-weight: 800; color: var(--green-900); }
+.plan .per { color: var(--muted); font-size: .85rem; }
+.plan ul { padding-left: 0; list-style: none; margin: 10px 0 0; }
+.plan li::before { content: "✓ "; color: var(--green-700); font-weight: 800; }
+.plan .badge { position: absolute; top: 14px; right: 14px; background: var(--green-900); color: #fff; border-radius: 999px; padding: 3px 10px; font-size: .75rem; font-weight: 700; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.status strong { color: var(--green-900); }
+.locked { text-align: center; }
+.locked .lock { font-size: 2rem; }
+.daytabs button.lockedtab { opacity: .55; }
+dialog {
+  border: 0; border-radius: var(--radius); padding: 22px; max-width: min(92vw, 440px);
+  background: #fff; color: var(--ink); box-shadow: 0 10px 40px #0004;
+}
+dialog::backdrop { background: #0006; }
+@media (prefers-color-scheme: dark) {
+  dialog { background: #18231E; }
+  .plan .price, .status strong { color: #BFE5C9; }
 }

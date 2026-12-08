@@ -3,6 +3,9 @@
   "use strict";
   const C = window.SS_CALC;
   const I18N = window.SS_I18N;
+  const CFG = window.SS_CONFIG;
+  const LIC = window.SS_LICENSE;
+  const PLAN_IDS = Object.keys(CFG.plans);
   const STORE_KEY = "slimsmart.v1";
   const $ = (id) => document.getElementById(id);
 
@@ -15,7 +18,10 @@
       eaten: {},   // { "2026-12-08": [true,false,false,false] }
       water: {},   // { "2026-12-08": 3 }
       weights: [], // [{ date, kg }]
-      shop: {}     // { foodId: true }
+      shop: {},    // { foodId: true }
+      license: null,     // { plan, expires, id, code } — plan Premium activo
+      lastLicense: null, // último plan terminado
+      notices: {}        // avisos ya mostrados { "<id>:7": true, "<id>:end": true }
     };
   }
 
@@ -82,27 +88,29 @@
   }
 
   // ---------- Navegación ----------
-  const VIEWS = ["welcome", "today", "plan", "shop", "progress", "profile"];
+  const VIEWS = ["welcome", "today", "plan", "shop", "progress", "plans", "profile"];
   let currentView = "welcome";
 
   function show(view) {
-    if (view !== "welcome" && view !== "profile" && !state.profile) view = "profile";
+    if (!["welcome", "profile", "plans"].includes(view) && !state.profile) view = "profile";
     currentView = view;
     VIEWS.forEach((v) => { $("view-" + v).hidden = v !== view; });
     $("tabbar").hidden = view === "welcome";
     document.querySelectorAll(".tabbar button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+    renderBanner();
     render(view);
     window.scrollTo(0, 0);
     if (view !== "welcome") history.replaceState(null, "", "#" + view);
   }
 
   function render(view) {
-    ({ today: renderToday, plan: renderPlan, shop: renderShop, progress: renderProgress, profile: renderProfile }[view] || (() => {}))();
+    ({ today: renderToday, plan: renderPlan, shop: renderShop, progress: renderProgress, plans: renderPlans, profile: renderProfile }[view] || (() => {}))();
   }
 
   // ---------- Hoy ----------
   function renderToday() {
-    const di = weekdayIndex();
+    const wd = weekdayIndex();
+    const di = isPremium() ? wd : wd % FREE_DAYS; // Gratis: rota los 3 menús gratuitos
     const day = week[di];
     const key = todayKey();
     const eaten = state.eaten[key] || [false, false, false, false];
@@ -167,14 +175,15 @@
 
     // SmartCoach
     const tips = [];
-    if (eatenKcal > 0) {
+    const premium = isPremium();
+    if (premium && eatenKcal > 0) {
       tips.push(remaining >= 0
         ? (eaten.every(Boolean) ? t("coachDone") : fmt(t("coachLeft"), { kcal: nf(remaining) }))
         : fmt(t("coachOver"), { kcal: nf(-remaining) }));
     }
-    if (n < goal) tips.push(fmt(t("coachWater"), { n, goal }));
+    if (premium && n < goal) tips.push(fmt(t("coachWater"), { n, goal }));
     const ws = sortedWeights();
-    if (ws.length >= 2) {
+    if (premium && ws.length >= 2) {
       const diff = ws[ws.length - 1].kg - ws[0].kg;
       if (diff <= -0.1) tips.push(fmt(t("coachTrendDown"), { kg: nf(-diff, 1) }));
       else if (diff >= 0.5 && state.profile.goal === "lose") tips.push(fmt(t("coachTrendUp"), { kg: nf(diff, 1) }));
@@ -187,8 +196,10 @@
 
   // ---------- Menú ----------
   let selectedDay = weekdayIndex();
+  let planViewed = false;
 
   function renderPlan() {
+    if (!planViewed) { planViewed = true; if (!isPremium()) selectedDay = weekdayIndex() % FREE_DAYS; }
     $("planIntro").textContent = fmt(t("planIntro"), { kcal: nf(summary.target) });
     const tabs = $("dayTabs");
     tabs.innerHTML = "";
@@ -197,11 +208,17 @@
       b.type = "button";
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", i === selectedDay ? "true" : "false");
-      b.textContent = name;
+      b.textContent = (i >= FREE_DAYS && !isPremium() ? "🔒 " : "") + name;
+      if (i >= FREE_DAYS && !isPremium()) b.className = "lockedtab";
       b.addEventListener("click", () => { selectedDay = i; renderPlan(); });
       tabs.appendChild(b);
     });
 
+    if (selectedDay >= FREE_DAYS && !isPremium()) {
+      $("planDay").innerHTML = lockedCard();
+      bindGoto($("planDay"));
+      return;
+    }
     const day = week[selectedDay];
     const tot = C.sumDay(day);
     let html = '<div class="card"><h2>' + esc(t("days")[selectedDay]) + "</h2>";
@@ -228,6 +245,11 @@
 
   function renderShop() {
     const ul = $("shopList");
+    const premium = isPremium();
+    $("shopLocked").innerHTML = premium ? "" : lockedCard();
+    bindGoto($("shopLocked"));
+    $("shopCard").hidden = !premium;
+    if (!premium) return;
     ul.innerHTML = "";
     shopItems().forEach((it) => {
       const li = document.createElement("li");
@@ -276,7 +298,8 @@
     } else {
       stats.innerHTML = '<p class="muted" style="grid-column:1/-1">' + esc(t("noWeights")) + "</p>";
     }
-    $("chartWrap").innerHTML = ws.length >= 2 ? chartSvg(ws) : "";
+    $("chartWrap").innerHTML = ws.length >= 2 ? (isPremium() ? chartSvg(ws) : lockedCard()) : "";
+    bindGoto($("chartWrap"));
 
     const table = $("weightTable");
     table.innerHTML = "";
@@ -379,6 +402,157 @@
     };
   }
 
+  // ---------- Planes (pago único, sin renovación) ----------
+  const FREE_DAYS = 3;
+
+  function isPremium() {
+    return !!(state.license && LIC.daysLeft(state.license.expires) > 0);
+  }
+
+  function fmtDate(iso) {
+    return new Date(iso + "T12:00:00").toLocaleDateString(state.lang, { day: "numeric", month: "long", year: "numeric" });
+  }
+
+  function money(v) {
+    return Number(v).toLocaleString(state.lang, { style: "currency", currency: CFG.currency });
+  }
+
+  const planName = (id) => t({ free: "planFree", month: "planMonth", quarter: "planQuarter", year: "planYear" }[id] || "planFree");
+
+  function lockedCard() {
+    return '<div class="card locked"><div class="lock">🔒</div><h2>' + esc(t("locked")) + '</h2><p class="muted">' +
+      esc(t("lockedText")) + '</p><button class="btn" type="button" data-goto="plans">' + esc(t("seePlans")) + "</button></div>";
+  }
+
+  function bindGoto(root) {
+    root.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => show(b.dataset.goto)));
+  }
+
+  function openModal(title, body, showPlans) {
+    $("modalTitle").textContent = title;
+    $("modalBody").textContent = body;
+    $("modalPlans").hidden = !showPlans;
+    const d = $("modal");
+    if (d.showModal) { if (!d.open) d.showModal(); } else alert(title + "\n\n" + body);
+  }
+
+  /**
+   * Comprueba el plan: pasa a Gratis si ha caducado (sin cobros) y
+   * muestra los avisos previos una sola vez por umbral.
+   */
+  function checkPlan() {
+    const lic = state.license;
+    if (!lic) return;
+    const left = LIC.daysLeft(lic.expires);
+    if (left <= 0) {
+      state.lastLicense = lic;
+      state.license = null;
+      const key = lic.id + ":end";
+      const first = !state.notices[key];
+      state.notices[key] = true;
+      save();
+      if (first) openModal(t("expiredTitle"), fmt(t("expiredBody"), { date: fmtDate(lic.expires) }), true);
+      renderBanner();
+      if (currentView !== "welcome") render(currentView);
+      return;
+    }
+    const due = CFG.warnDays.filter((d) => left <= d).sort((a, b) => a - b)[0];
+    if (due !== undefined && !state.notices[lic.id + ":" + due]) {
+      // Marca también los umbrales mayores para no encadenar avisos.
+      CFG.warnDays.forEach((d) => { if (d >= due) state.notices[lic.id + ":" + d] = true; });
+      save();
+      const body = left === 1 ? t("warnLastDay") : fmt(t("warnBanner"), { days: left, date: fmtDate(lic.expires) });
+      openModal(t("warnTitle"), body, true);
+    }
+    renderBanner();
+  }
+
+  function renderBanner() {
+    const lic = state.license;
+    const left = lic ? LIC.daysLeft(lic.expires) : 0;
+    const show_ = lic && left > 0 && left <= Math.max.apply(null, CFG.warnDays) && currentView !== "welcome" && currentView !== "plans";
+    $("planBanner").hidden = !show_;
+    if (show_) $("planBannerText").textContent = left === 1 ? t("warnLastDay") : fmt(t("warnBanner"), { days: left, date: fmtDate(lic.expires) });
+  }
+
+  function renderPlans() {
+    const lic = state.license && isPremium() ? state.license : null;
+    $("planStatus").innerHTML = "<h2>" + esc(t("currentPlan")) + ": <strong>" + esc(lic ? planName(lic.plan) : planName("free")) + "</strong></h2><p>" +
+      esc(lic ? fmt(t("activeUntil"), { date: fmtDate(lic.expires), days: LIC.daysLeft(lic.expires) }) : t("freeActive")) + "</p>" +
+      '<p class="muted small">' + esc(t("noAutoRenew")) + "</p>" +
+      (lic ? '<button class="btn ghost" type="button" id="icsBtn">📅 ' + esc(t("addReminder")) + "</button>" : "");
+    if (lic) $("icsBtn").addEventListener("click", () => downloadIcs(lic));
+
+    const li = (arr) => "<ul>" + arr.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>";
+    let html = '<div class="card plan' + (lic ? "" : " current") + '"><h2>' + esc(planName("free")) + '</h2><div class="price">' + money(0) + "</div>" + li(t("featFree")) + "</div>";
+    PLAN_IDS.forEach((id) => {
+      const pl = CFG.plans[id];
+      const link = CFG.paymentLinks[id];
+      html += '<div class="card plan' + (lic && lic.plan === id ? " current" : "") + '">' +
+        (id === "year" ? '<span class="badge">−' + Math.round((1 - pl.price / (CFG.plans.month.price * 12)) * 100) + "%</span>" : "") +
+        "<h2>" + esc(planName(id)) + '</h2><div class="price">' + money(pl.price) + '</div><div class="per">' + esc(t("perPlan")) + " · " +
+        esc(fmt(t("planDays"), { days: pl.days })) + "</div>" + li(t("featPremium")) +
+        (link
+          ? '<a class="btn" href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(fmt(t("buy"), { price: money(pl.price) })) + "</a>"
+          : '<button class="btn" type="button" disabled>' + esc(t("payUnavailable")) + "</button>") +
+        "</div>";
+    });
+    $("planCards").innerHTML = html;
+    $("payContact").textContent = CFG.contactEmail ? fmt(t("payContact"), { email: CFG.contactEmail }) : "";
+  }
+
+  async function activateCode(code) {
+    const msg = $("codeMsg");
+    const res = await LIC.verify(CFG.licensePublicKey, code, PLAN_IDS);
+    if (!res.ok) {
+      const m = res.reason === "nokey" ? t("codeNoKey") : t("codeInvalid");
+      msg.textContent = m;
+      toast(m);
+      return false;
+    }
+    if (LIC.daysLeft(res.expires) <= 0) {
+      msg.textContent = fmt(t("codeExpired"), { date: fmtDate(res.expires) });
+      toast(msg.textContent);
+      return false;
+    }
+    if (state.license && isPremium() && state.license.expires > res.expires) {
+      msg.textContent = fmt(t("codeOlder"), { date: fmtDate(state.license.expires) });
+      return false;
+    }
+    state.license = { plan: res.plan, expires: res.expires, id: res.id, code: res.code };
+    save();
+    msg.textContent = "";
+    $("codeInput").value = "";
+    toast(fmt(t("activated"), { date: fmtDate(res.expires) }));
+    render(currentView);
+    checkPlan();
+    return true;
+  }
+
+  function downloadIcs(lic) {
+    const [y, m, d] = lic.expires.split("-").map(Number);
+    const stamp = (dt) => dt.getFullYear() + String(dt.getMonth() + 1).padStart(2, "0") + String(dt.getDate()).padStart(2, "0");
+    const end = new Date(y, m - 1, d);
+    const next = new Date(y, m - 1, d + 1);
+    const escIcs = (x) => String(x).replace(/[\;,]/g, (c) => "\\" + c);
+    const ics = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SlimSmart AI//ES", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+      "UID:" + lic.id + "@slimsmart-ai", "DTSTAMP:" + stamp(new Date()) + "T000000Z",
+      "DTSTART;VALUE=DATE:" + stamp(end), "DTEND;VALUE=DATE:" + stamp(next),
+      "SUMMARY:" + escIcs(fmt(t("reminderTitle"), { date: fmtDate(lic.expires) })),
+      "DESCRIPTION:" + escIcs(t("reminderBody")),
+      "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P3D", "DESCRIPTION:" + escIcs(t("warnTitle")), "END:VALARM",
+      "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P7D", "DESCRIPTION:" + escIcs(t("warnTitle")), "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR"
+    ].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+    a.download = "slimsmart-plan.ics";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
   // ---------- Exportar / importar ----------
   function exportData() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -461,6 +635,13 @@
       }
     });
 
+    bindGoto(document);
+    $("codeForm").addEventListener("submit", (e) => { e.preventDefault(); activateCode($("codeInput").value); });
+    $("modalOk").addEventListener("click", () => $("modal").close());
+    $("modalPlans").addEventListener("click", () => { $("modal").close(); show("plans"); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPlan(); });
+    setInterval(checkPlan, 60000);
+
     $("shopReset").addEventListener("click", () => { state.shop = {}; save(); renderShop(); });
     $("shopCopy").addEventListener("click", async () => {
       const text = t("shopTitle") + "\n" + shopItems().map((it) => "- " + foodName(it.id) + ": " + qtyLabel(it.id, it.qty)).join("\n");
@@ -474,9 +655,11 @@
     $("importFile").addEventListener("change", (e) => { if (e.target.files[0]) importData(e.target.files[0]); e.target.value = ""; });
     $("resetBtn").addEventListener("click", () => {
       if (!confirm(t("confirmReset"))) return;
-      const lang = state.lang;
+      const lang = state.lang, license = state.license, notices = state.notices;
       state = defaultState();
       state.lang = lang;
+      state.license = license; // el plan pagado se conserva
+      state.notices = notices;
       save();
       recompute();
       $("profileForm").reset();
@@ -504,9 +687,23 @@
   recompute();
   applyI18n();
   bind();
+  function activateFromHash() {
+    const h = location.hash.replace("#", "");
+    if (h.indexOf("activate=") !== 0) return false;
+    const code = decodeURIComponent(h.slice("activate=".length));
+    show("plans");
+    $("codeInput").value = code;
+    activateCode(code);
+    return true;
+  }
+  window.addEventListener("hashchange", activateFromHash);
+
   const hash = location.hash.replace("#", "");
-  if (state.profile) show(VIEWS.includes(hash) && hash !== "welcome" ? hash : "today");
+  if (activateFromHash()) {
+    /* activado desde enlace */
+  } else if (state.profile) show(VIEWS.includes(hash) && hash !== "welcome" ? hash : "today");
   else show("welcome");
+  checkPlan();
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
