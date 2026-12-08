@@ -25,16 +25,72 @@
     };
   }
 
-  function load() {
+  // ---------- Protección de datos ----------
+  // Copia de seguridad automática y saneado al cargar: los datos (y el plan pagado)
+  // nunca se borran por un archivo dañado ni por una actualización de la app.
+  const BACKUP_KEY = STORE_KEY + ".backup";
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const isObj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+
+  function sanitize(raw) {
+    const d = defaultState();
+    if (!isObj(raw)) return null;
+    if (I18N[raw.lang]) d.lang = raw.lang;
+    if (isObj(raw.profile)) {
+      const p = Object.assign({}, raw.profile);
+      if (p.target === undefined) p.target = null;
+      if (!C.validateProfile(p).length) d.profile = p;
+    }
+    if (isObj(raw.eaten)) Object.keys(raw.eaten).forEach((k) => {
+      if (DATE_RE.test(k) && Array.isArray(raw.eaten[k])) d.eaten[k] = [0, 1, 2, 3].map((i) => !!raw.eaten[k][i]);
+    });
+    if (isObj(raw.water)) Object.keys(raw.water).forEach((k) => {
+      const n = Number(raw.water[k]);
+      if (DATE_RE.test(k) && Number.isFinite(n) && n >= 0 && n <= 30) d.water[k] = Math.round(n);
+    });
+    if (Array.isArray(raw.weights)) d.weights = raw.weights.filter((w) =>
+      isObj(w) && DATE_RE.test(w.date) && Number.isFinite(w.kg) && w.kg >= 30 && w.kg <= 350);
+    if (isObj(raw.shop)) Object.keys(raw.shop).forEach((k) => { if (C.FOODS[k]) d.shop[k] = true; });
+    const lic = (l) => (isObj(l) && typeof l.plan === "string" && DATE_RE.test(l.expires) && typeof l.id === "string") ? l : null;
+    d.license = lic(raw.license);
+    d.lastLicense = lic(raw.lastLicense);
+    if (isObj(raw.notices)) d.notices = raw.notices;
+    return d;
+  }
+
+  function readKey(key) {
     try {
-      const raw = localStorage.getItem(STORE_KEY);
-      if (raw) return Object.assign(defaultState(), JSON.parse(raw));
-    } catch (e) { /* datos corruptos: empezar de cero */ }
+      const raw = localStorage.getItem(key);
+      return raw ? sanitize(JSON.parse(raw)) : null;
+    } catch (e) { return null; }
+  }
+
+  function load() {
+    let main = null;
+    try { main = localStorage.getItem(STORE_KEY); } catch (e) { /* almacenamiento no disponible */ }
+    const fromMain = readKey(STORE_KEY);
+    if (fromMain) return fromMain;
+    if (main) {
+      // Guarda el contenido dañado aparte (no se pierde) y recupera la copia de seguridad.
+      try { localStorage.setItem(STORE_KEY + ".damaged-" + Date.now(), main); } catch (e) { /* lleno */ }
+      const fromBackup = readKey(BACKUP_KEY);
+      if (fromBackup) return fromBackup;
+    }
     return defaultState();
   }
 
   let state = load();
-  const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  function save() {
+    const json = JSON.stringify(Object.assign({ v: 1 }, state));
+    try {
+      localStorage.setItem(STORE_KEY, json);
+      localStorage.setItem(BACKUP_KEY, json);
+    } catch (e) {
+      console.warn("Meniora: no se pudo guardar", e);
+    }
+  }
+  // Pide al navegador que no borre los datos de la app para liberar espacio.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   // ---------- Utilidades ----------
   const t = (key) => {
@@ -569,9 +625,11 @@
     reader.onload = () => {
       try {
         const data = JSON.parse(reader.result);
-        if (typeof data !== "object" || data === null || !Array.isArray(data.weights || [])) throw new Error("bad");
-        if (data.profile && C.validateProfile(data.profile).length) throw new Error("bad");
-        state = Object.assign(defaultState(), data);
+        const clean = sanitize(data);
+        if (!clean) throw new Error("bad");
+        // Un archivo importado nunca quita un plan pagado que siga activo en este móvil.
+        if (!clean.license && state.license) clean.license = state.license;
+        state = clean;
         save();
         recompute();
         applyI18n();
@@ -683,10 +741,29 @@
     window.addEventListener("appinstalled", () => { $("installBtn").hidden = true; });
   }
 
+  // ---------- Red de seguridad ante errores ----------
+  // Si algo falla, se muestra un aviso con "Recargar" en lugar de una pantalla rota.
+  // Los datos nunca se borran automáticamente.
+  function showCrash() {
+    const el = $("crash");
+    if (el) el.hidden = false;
+  }
+  window.addEventListener("error", (e) => {
+    if (!e.filename || e.filename.indexOf(location.origin) === 0) showCrash();
+  });
+  window.addEventListener("unhandledrejection", showCrash);
+
   // ---------- Inicio ----------
-  recompute();
+  try {
+    recompute();
+  } catch (e) {
+    // Perfil incompatible tras una actualización: se pide de nuevo, sin borrar nada más.
+    state.profile = null;
+    recompute();
+  }
   applyI18n();
   bind();
+  save(); // normaliza los datos guardados y crea la copia de seguridad
   function activateFromHash() {
     const h = location.hash.replace("#", "");
     if (h.indexOf("activate=") !== 0) return false;

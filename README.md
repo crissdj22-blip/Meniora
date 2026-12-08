@@ -72,3 +72,11 @@ manifest.webmanifest  datos de instalación
 ## Aviso
 
 Valores estimativos con fines informativos. No sustituyen el consejo de un médico o dietista-nutricionista.
+
+## Protección
+
+- **Datos de los usuarios:** copia de seguridad automática en el móvil, recuperación si los datos se dañan y saneado al cargar. Una actualización nunca borra el perfil, el historial ni un plan pagado.
+- **Errores:** si algo falla, la app muestra "Recargar" (en 3 idiomas) en lugar de una pantalla rota.
+- **Actualizaciones:** antes de cada cambio, GitHub ejecuta pruebas que comprueban cálculos, códigos de activación, los 3 idiomas, el modo sin conexión, la configuración de pagos y que no se suba ninguna clave privada.
+- **Autoría:** © 2026 Meniora. Todos los derechos reservados (ver `LICENSE`).
+

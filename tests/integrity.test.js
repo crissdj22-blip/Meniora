@@ -1,0 +1,74 @@
+// Pruebas de integridad: impiden publicar una versión rota de Meniora.
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const ROOT = path.join(__dirname, "..");
+const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
+
+global.SS_DATA = require("../js/data.js");
+require("../js/i18n.js");
+require("../js/i18n-plans.js");
+const T = globalThis.SS_I18N;
+const C = require("../js/calc.js");
+const CFG = require("../js/config.js");
+
+test("todos los archivos que guarda el modo sin conexión existen", () => {
+  const list = read("sw.js").match(/const ASSETS = \[([\s\S]*?)\];/)[1].match(/"([^"]+)"/g).map((s) => s.slice(1, -1));
+  list.filter((f) => f !== "./").forEach((f) => assert.ok(fs.existsSync(path.join(ROOT, f)), "falta " + f));
+});
+
+test("todos los scripts, estilos e iconos enlazados existen", () => {
+  ["index.html", "admin.html", "legal.html"].forEach((page) => {
+    const refs = [...read(page).matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]);
+    refs.forEach((r) => assert.ok(fs.existsSync(path.join(ROOT, r)), page + " → falta " + r));
+  });
+  JSON.parse(read("manifest.webmanifest")).icons.forEach((i) => assert.ok(fs.existsSync(path.join(ROOT, i.src)), "falta " + i.src));
+});
+
+test("los 3 idiomas tienen exactamente los mismos textos", () => {
+  const keys = (l) => Object.keys(T[l]).sort();
+  for (const l of ["ro", "en"]) {
+    assert.deepStrictEqual(keys(l), keys("es"), "textos distintos en " + l);
+    for (const k of keys("es")) {
+      assert.strictEqual(typeof T[l][k], typeof T.es[k], l + "." + k);
+      if (Array.isArray(T.es[k])) assert.strictEqual(T[l][k].length, T.es[k].length, l + "." + k);
+      else assert.ok(String(T[l][k]).trim(), l + "." + k + " vacío");
+    }
+  }
+});
+
+test("los textos usan los mismos huecos {variables} en cada idioma", () => {
+  const vars = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join();
+  for (const k of Object.keys(T.es)) for (const l of ["ro", "en"]) assert.strictEqual(vars(T[l][k]), vars(T.es[k]), l + "." + k);
+});
+
+test("los alimentos tienen nombre en los 3 idiomas y el menú es completo", () => {
+  Object.entries(C.FOODS).forEach(([id, f]) => ["es", "ro", "en"].forEach((l) => assert.ok(f.name[l], id + " sin nombre " + l)));
+  assert.strictEqual(C.WEEK.length, 7);
+  C.WEEK.forEach((day, i) => {
+    assert.strictEqual(day.length, 4, "día " + i);
+    day.forEach((meal) => meal.forEach(([id, q]) => { assert.ok(C.FOODS[id], "alimento desconocido " + id); assert.ok(q > 0); }));
+  });
+});
+
+test("la configuración de planes y pagos es válida", () => {
+  assert.match(CFG.appUrl, /^https:\/\/.+\/$/);
+  for (const [id, p] of Object.entries(CFG.plans)) {
+    assert.ok(Number.isInteger(p.days) && p.days > 0, id + ".days");
+    assert.ok(p.price > 0, id + ".price");
+    const link = CFG.paymentLinks[id];
+    assert.ok(link === "" || /^https:\/\//.test(link), id + ": el enlace de pago debe empezar por https://");
+  }
+  assert.ok(CFG.licensePublicKey && CFG.licensePublicKey.x && CFG.licensePublicKey.x !== "__X__");
+  assert.ok(CFG.warnDays.every((d) => Number.isInteger(d) && d > 0));
+});
+
+test("ninguna clave privada se ha subido por error", () => {
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.name === ".git" || e.name === "node_modules" ? [] : e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+  walk(ROOT).filter((f) => /\.(json|js|html|txt|pem)$/.test(f) && f !== __filename).forEach((f) => {
+    const s = fs.readFileSync(f, "utf8");
+    assert.ok(!/"d"\s*:\s*"[A-Za-z0-9_-]{40,}"/.test(s) && !/PRIVATE KEY-----/.test(s), "posible clave privada en " + path.relative(ROOT, f));
+  });
+});

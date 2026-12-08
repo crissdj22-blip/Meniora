@@ -23,6 +23,12 @@
 
 <main id="app">
 
+  <div class="card crash" id="crash" hidden role="alert">
+    <strong>⚠️ Algo ha fallado · Ceva nu a funcționat · Something went wrong</strong>
+    <p class="small">Tus datos están a salvo · Datele tale sunt în siguranță · Your data is safe</p>
+    <button class="btn" type="button" onclick="location.reload()">↻ Recargar · Reîncarcă · Reload</button>
+  </div>
+
   <div class="banner" id="planBanner" hidden>
     <span id="planBannerText"></span>
     <button class="chip" data-goto="plans" data-i18n="seePlans"></button>
