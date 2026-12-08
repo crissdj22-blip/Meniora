@@ -1,5 +1,5 @@
-/* SlimSmart AI — service worker: funciona sin conexión. */
-const CACHE = "slimsmart-v2.0.0";
+/* Meniora — service worker: funciona sin conexión. */
+const CACHE = "meniora-v2.1.0";
 const ASSETS = [
   "./",
   "./index.html",

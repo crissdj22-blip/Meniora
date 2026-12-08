@@ -1,4 +1,4 @@
-/* SlimSmart AI — lógica de cálculo (sin dependencias del navegador). */
+/* Meniora — lógica de cálculo (sin dependencias del navegador). */
 (function (root) {
   const DATA = root.SS_DATA || (typeof require !== "undefined" ? require("./data.js") : null);
   const { FOODS, WEEK } = DATA;

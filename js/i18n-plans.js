@@ -1,4 +1,4 @@
-/* SlimSmart AI — textos de planes, pagos y avisos (es / ro / en). */
+/* Meniora — textos de planes, pagos y avisos (es / ro / en). */
 (function (root) {
   const P = {
     es: {
@@ -27,7 +27,7 @@
       codeOlder: "Ya tienes un plan que dura más (hasta el {date}).",
       noAutoRenew: "🔒 Sin renovación automática: nunca se te cobrará nada sin que tú lo pagues de nuevo.",
       addReminder: "Añadir recordatorio al calendario",
-      reminderTitle: "SlimSmart AI: tu plan Premium termina el {date}",
+      reminderTitle: "Meniora: tu plan Premium termina el {date}",
       reminderBody: "No se renovará automáticamente. Después volverás al plan Gratis.",
       warnBanner: "Tu plan Premium termina en {days} día(s), el {date}. No se renovará automáticamente.",
       warnLastDay: "Hoy es el último día de tu plan Premium. Mañana volverás al plan Gratis, sin cobros.",
@@ -67,7 +67,7 @@
       codeOlder: "Ai deja un plan care durează mai mult (până la {date}).",
       noAutoRenew: "🔒 Fără reînnoire automată: nu vei fi taxat niciodată fără să plătești tu din nou.",
       addReminder: "Adaugă memento în calendar",
-      reminderTitle: "SlimSmart AI: planul Premium se încheie la {date}",
+      reminderTitle: "Meniora: planul Premium se încheie la {date}",
       reminderBody: "Nu se va reînnoi automat. Apoi vei reveni la planul Gratuit.",
       warnBanner: "Planul Premium se încheie în {days} zi(le), la {date}. Nu se va reînnoi automat.",
       warnLastDay: "Azi este ultima zi a planului Premium. Mâine revii la planul Gratuit, fără plăți.",
@@ -107,7 +107,7 @@
       codeOlder: "You already have a plan that lasts longer (until {date}).",
       noAutoRenew: "🔒 No automatic renewal: you'll never be charged unless you choose to pay again.",
       addReminder: "Add calendar reminder",
-      reminderTitle: "SlimSmart AI: your Premium plan ends on {date}",
+      reminderTitle: "Meniora: your Premium plan ends on {date}",
       reminderBody: "It won't renew automatically. Afterwards you'll go back to the Free plan.",
       warnBanner: "Your Premium plan ends in {days} day(s), on {date}. It won't renew automatically.",
       warnLastDay: "Today is the last day of your Premium plan. Tomorrow you'll be back on Free, with no charge.",

@@ -1,4 +1,4 @@
-/* SlimSmart AI — base de datos nutricional y plantillas de menú.
+/* Meniora — base de datos nutricional y plantillas de menú.
  * Valores aproximados por 100 g (fuente de referencia: USDA FoodData Central).
  * kcal, p = proteína, c = carbohidratos, f = grasa (g).
  * unit: gramos por unidad (para alimentos que se cuentan por piezas).

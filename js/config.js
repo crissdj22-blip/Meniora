@@ -1,5 +1,5 @@
 /* =====================================================================
- * SlimSmart AI — CONFIGURACIÓN DEL PROPIETARIO
+ * Meniora — CONFIGURACIÓN DEL PROPIETARIO
  * Este es el ÚNICO archivo que necesitas editar para vender planes.
  * ===================================================================== */
 (function (root) {
@@ -27,7 +27,7 @@
     contactEmail: "",
 
     // Nombre del vendedor que aparece en los términos legales.
-    sellerName: "SlimSmart AI",
+    sellerName: "Meniora",
 
     // Días antes del final del plan en los que se avisa al usuario.
     warnDays: [7, 3, 1],

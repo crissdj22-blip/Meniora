@@ -1,4 +1,4 @@
-/* SlimSmart AI — interfaz y estado de la app. */
+/* Meniora — interfaz y estado de la app. */
 (function () {
   "use strict";
   const C = window.SS_CALC;
@@ -536,8 +536,8 @@
     const next = new Date(y, m - 1, d + 1);
     const escIcs = (x) => String(x).replace(/[\;,]/g, (c) => "\\" + c);
     const ics = [
-      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SlimSmart AI//ES", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
-      "UID:" + lic.id + "@slimsmart-ai", "DTSTAMP:" + stamp(new Date()) + "T000000Z",
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Meniora//ES", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+      "UID:" + lic.id + "@meniora", "DTSTAMP:" + stamp(new Date()) + "T000000Z",
       "DTSTART;VALUE=DATE:" + stamp(end), "DTEND;VALUE=DATE:" + stamp(next),
       "SUMMARY:" + escIcs(fmt(t("reminderTitle"), { date: fmtDate(lic.expires) })),
       "DESCRIPTION:" + escIcs(t("reminderBody")),
@@ -547,7 +547,7 @@
     ].join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
-    a.download = "slimsmart-plan.ics";
+    a.download = "meniora-plan.ics";
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -558,7 +558,7 @@
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "slimsmart-" + todayKey() + ".json";
+    a.download = "meniora-" + todayKey() + ".json";
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -646,7 +646,7 @@
     $("shopCopy").addEventListener("click", async () => {
       const text = t("shopTitle") + "\n" + shopItems().map((it) => "- " + foodName(it.id) + ": " + qtyLabel(it.id, it.qty)).join("\n");
       try {
-        if (navigator.share) await navigator.share({ title: "SlimSmart AI", text });
+        if (navigator.share) await navigator.share({ title: "Meniora", text });
         else { await navigator.clipboard.writeText(text); toast(t("copied")); }
       } catch (err) { /* cancelado por el usuario */ }
     });

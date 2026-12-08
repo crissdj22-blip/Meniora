@@ -1,6 +1,6 @@
 {
-  "name": "SlimSmart AI",
-  "short_name": "SlimSmart",
+  "name": "Meniora",
+  "short_name": "Meniora",
   "description": "Calculadora de calorías, menú semanal personalizado, lista de la compra y seguimiento de peso.",
   "id": "./",
   "start_url": "./index.html",

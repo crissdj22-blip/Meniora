@@ -256,3 +256,8 @@ dialog::backdrop { background: #0006; }
   dialog { background: #18231E; }
   .plan .price, .status strong { color: #BFE5C9; }
 }
+
+/* Logo Meniora */
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-logo { width: 30px; height: 30px; border-radius: 8px; }
+.hero-logo { width: 110px; height: 110px; border-radius: 26px; box-shadow: 0 8px 24px #0002; }

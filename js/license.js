@@ -1,4 +1,4 @@
-/* SlimSmart AI — códigos de activación firmados (ECDSA P-256 / SHA-256).
+/* Meniora — códigos de activación firmados (ECDSA P-256 / SHA-256).
  * Formato: SS1.<payload base64url>.<firma base64url>
  * payload = { p: plan, e: "AAAA-MM-DD" (último día incluido), i: id aleatorio }
  * Funciona en el navegador y en Node 18+ (WebCrypto).

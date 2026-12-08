@@ -1,4 +1,4 @@
-# 🌿 SlimSmart AI
+# 🌿 Meniora
 
 Adelgaza con cabeza. Come equilibrado.
 
