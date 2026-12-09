@@ -18,10 +18,10 @@
     // Déjalo vacío ("") y el botón de pago aparecerá como "no disponible".
     // IMPORTANTE: configura los enlaces como pago único, nunca como suscripción.
     paymentLinks: {
-      // Desactivados: sin acceso a la cuenta PayPal MenioraApp. Pendiente: enlaces de Stripe.
-      month: "",
-      quarter: "",
-      year: ""
+      // Stripe Payment Links (pago único, IVA incluido, Managed Payments).
+      month: "https://buy.stripe.com/eVq5kD0xO13c5Mc9O5bZe01",
+      quarter: "https://buy.stripe.com/6oUeVd5S8cLUb6w7FXbZe02",
+      year: "https://buy.stripe.com/00wfZhdkA5jsfmMgctbZe03"
     },
 
     // PAGO AUTOMÁTICO (opcional). Con los dos campos rellenos, la app muestra el botón

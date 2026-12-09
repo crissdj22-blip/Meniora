@@ -82,6 +82,12 @@ test("el importe de cada enlace de PayPal coincide con el precio del plan", () =
   }
 });
 
+test("los enlaces de Stripe son enlaces de pago válidos y distintos", () => {
+  const links = Object.values(CFG.paymentLinks).filter((l) => /stripe\.com/.test(l));
+  links.forEach((l) => assert.match(l, /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9]+$/, "enlace de Stripe no válido: " + l));
+  assert.strictEqual(new Set(links).size, links.length, "hay enlaces de Stripe repetidos entre planes");
+});
+
 test("el correo de contacto tiene un formato válido", () => {
   assert.ok(CFG.contactEmail === "" || /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(CFG.contactEmail), "correo no válido");
 });
