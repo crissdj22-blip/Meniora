@@ -28,7 +28,7 @@
     // de Stripe el plan se activa solo. Vacío = sistema manual (el código se envía por correo).
     //   licenseApi: dirección de tu servidor en Cloudflare, p. ej. https://meniora-pagos.TU-USUARIO.workers.dev
     checkout: {
-      licenseApi: ""
+      licenseApi: "https://meniora-pagos.meniora-app.workers.dev"
     },
 
     // Correo al que el cliente puede escribir para recibir su código de activación.
