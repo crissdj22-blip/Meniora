@@ -85,3 +85,11 @@ test("el importe de cada enlace de PayPal coincide con el precio del plan", () =
 test("el correo de contacto tiene un formato válido", () => {
   assert.ok(CFG.contactEmail === "" || /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(CFG.contactEmail), "correo no válido");
 });
+
+test("la configuración del pago automático es coherente", () => {
+  const c = CFG.checkout;
+  assert.ok(c && typeof c.paypalClientId === "string" && typeof c.licenseApi === "string");
+  assert.strictEqual(!!c.paypalClientId, !!c.licenseApi, "rellena los dos campos de checkout o ninguno");
+  if (c.licenseApi) assert.match(c.licenseApi, /^https:\/\/[^/]+\/?$/, "licenseApi debe ser https://… sin ruta");
+  if (c.paypalClientId) assert.match(c.paypalClientId, /^[A-Za-z0-9_-]{20,}$/, "Client ID de PayPal no válido");
+});

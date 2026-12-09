@@ -543,18 +543,109 @@
     let html = '<div class="card plan' + (lic ? "" : " current") + '"><h2>' + esc(planName("free")) + '</h2><div class="price">' + money(0) + "</div>" + li(t("featFree")) + "</div>";
     PLAN_IDS.forEach((id) => {
       const pl = CFG.plans[id];
-      const link = CFG.paymentLinks[id];
       html += '<div class="card plan' + (lic && lic.plan === id ? " current" : "") + '">' +
         (id === "year" ? '<span class="badge">−' + Math.round((1 - pl.price / (CFG.plans.month.price * 12)) * 100) + "%</span>" : "") +
         "<h2>" + esc(planName(id)) + '</h2><div class="price">' + money(pl.price) + '</div><div class="per">' + esc(t("perPlan")) + " · " +
         esc(fmt(t("planDays"), { days: pl.days })) + "</div>" + li(t("featPremium")) +
-        (link
-          ? '<a class="btn" href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(fmt(t("buy"), { price: money(pl.price) })) + "</a>"
-          : '<button class="btn" type="button" disabled>' + esc(t("payUnavailable")) + "</button>") +
+        (AUTO ? '<div class="ppbox" id="pp-' + id + '"></div>' : fallbackLink(id)) +
         "</div>";
     });
     $("planCards").innerHTML = html;
+    $("payNote").textContent = AUTO ? t("payAutoNote") + " " + t("recoverHelp") : t("payNote");
+    if (AUTO) renderPaypalButtons();
     $("payContact").textContent = CFG.contactEmail ? fmt(t("payContact"), { email: CFG.contactEmail }) : "";
+  }
+
+  // ---------- Pago automático con PayPal ----------
+  const AUTO = !!(CFG.checkout && CFG.checkout.paypalClientId && CFG.checkout.licenseApi);
+  const PAYMENT_ID_RE = /^[A-Z0-9]{10,30}$/;
+  let ppPromise = null;
+
+  function loadPaypal() {
+    if (window.paypal && window.paypal.Buttons) return Promise.resolve(window.paypal);
+    if (!ppPromise) {
+      ppPromise = new Promise((resolve, reject) => {
+        const locale = { es: "es_ES", ro: "ro_RO", en: "en_GB" }[state.lang] || "es_ES";
+        const s = document.createElement("script");
+        s.src = "https://www.paypal.com/sdk/js?client-id=" + encodeURIComponent(CFG.checkout.paypalClientId) +
+          "&currency=" + CFG.currency + "&intent=capture&components=buttons&locale=" + locale;
+        s.onload = () => (window.paypal && window.paypal.Buttons ? resolve(window.paypal) : reject(new Error("paypal")));
+        s.onerror = () => { ppPromise = null; s.remove(); reject(new Error("paypal")); };
+        document.head.appendChild(s);
+      });
+    }
+    return ppPromise;
+  }
+
+  /** Pide al servidor el código de un pago y lo activa. Reintenta si falla la red. */
+  async function claimLicense(paymentId) {
+    const msg = $("codeMsg");
+    msg.textContent = t("payProcessing");
+    toast(t("payProcessing"));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(CFG.checkout.licenseApi.replace(/\/$/, "") + "/license", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ captureId: paymentId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.code) {
+          msg.textContent = "";
+          return activateCode(data.code);
+        }
+        if (res.status >= 400 && res.status < 500) {
+          // Respuesta definitiva: el pago no existe, no está completado, se devolvió o el importe no cuadra.
+          msg.textContent = t("payRejected") + (CFG.contactEmail ? " " + CFG.contactEmail : "");
+          return false;
+        }
+      } catch (e) { /* red: reintentar */ }
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+    msg.textContent = fmt(t("payClaimFail"), { id: paymentId }) + (CFG.contactEmail ? " " + CFG.contactEmail : "");
+    return false;
+  }
+
+  function renderPaypalButtons() {
+    loadPaypal().then((paypal) => {
+      PLAN_IDS.forEach((id) => {
+        const box = $("pp-" + id);
+        if (!box || box.dataset.ready) return;
+        box.dataset.ready = "1";
+        const pl = CFG.plans[id];
+        paypal.Buttons({
+          style: { layout: "vertical", shape: "rect", label: "pay", height: 45 },
+          createOrder: (data, actions) => actions.order.create({
+            intent: "CAPTURE",
+            purchase_units: [{
+              custom_id: id,
+              description: "Meniora " + planName(id) + " · " + fmt(t("planDays"), { days: pl.days }),
+              amount: { currency_code: CFG.currency, value: pl.price.toFixed(2) }
+            }],
+            application_context: { shipping_preference: "NO_SHIPPING", brand_name: "Meniora" }
+          }),
+          onApprove: async (data, actions) => {
+            const details = await actions.order.capture();
+            const capture = details && details.purchase_units && details.purchase_units[0].payments.captures[0];
+            if (!capture || !capture.id) { toast(t("payError")); return; }
+            show("plans");
+            await claimLicense(capture.id);
+          },
+          onCancel: () => toast(t("payError")),
+          onError: () => toast(t("payError"))
+        }).render(box).catch(() => { box.innerHTML = fallbackLink(id); });
+      });
+    }).catch(() => {
+      // Sin conexión o PayPal no disponible: se ofrece el enlace de pago clásico.
+      PLAN_IDS.forEach((id) => { const box = $("pp-" + id); if (box) box.innerHTML = fallbackLink(id); });
+    });
+  }
+
+  function fallbackLink(id) {
+    const link = CFG.paymentLinks[id];
+    return link
+      ? '<a class="btn" href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(fmt(t("buy"), { price: money(CFG.plans[id].price) })) + "</a>"
+      : '<button class="btn" type="button" disabled>' + esc(t("payUnavailable")) + "</button>";
   }
 
   async function activateCode(code) {
@@ -694,7 +785,13 @@
     });
 
     bindGoto(document);
-    $("codeForm").addEventListener("submit", (e) => { e.preventDefault(); activateCode($("codeInput").value); });
+    $("codeForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = $("codeInput").value.trim();
+      // Con pago automático, un número de transacción de PayPal recupera el código.
+      if (AUTO && PAYMENT_ID_RE.test(v.toUpperCase())) claimLicense(v.toUpperCase());
+      else activateCode(v);
+    });
     $("modalOk").addEventListener("click", () => $("modal").close());
     $("modalPlans").addEventListener("click", () => { $("modal").close(); show("plans"); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPlan(); });

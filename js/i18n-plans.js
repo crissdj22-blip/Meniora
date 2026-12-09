@@ -2,6 +2,12 @@
 (function (root) {
   const P = {
     es: {
+      payRejected: "Este número no corresponde a un pago válido (no existe, no está completado, se devolvió o el importe no es el de un plan). Si crees que es un error, escríbenos.",
+      payAutoNote: "Pago seguro con PayPal (tarjeta o cuenta PayPal). Tu plan se activa al instante, sin esperas.",
+      payProcessing: "Confirmando tu pago con PayPal…",
+      payError: "El pago no se ha completado. No se te ha cobrado nada.",
+      payClaimFail: "Tu pago se ha recibido, pero no hemos podido activar el plan ahora. Guarda este número de pago: {id}. Pégalo arriba para reintentar o escríbenos.",
+      recoverHelp: "¿Perdiste tu código? Escribe arriba el número de transacción de tu recibo de PayPal y se recupera solo.",
       navPlans: "Planes",
       plansTitle: "Planes",
       plansIntro: "Pago único. Sin renovación automática. Al terminar vuelves al plan Gratis sin ningún cobro y conservas todos tus datos.",
@@ -42,6 +48,12 @@
       renewEarly: "Si compras otro plan antes de que termine el actual, se mantiene la fecha final más lejana."
     },
     ro: {
+      payRejected: "Acest număr nu corespunde unei plăți valide (nu există, nu este finalizată, a fost rambursată sau suma nu este a unui plan). Dacă crezi că e o greșeală, scrie-ne.",
+      payAutoNote: "Plată sigură cu PayPal (card sau cont PayPal). Planul se activează imediat, fără așteptare.",
+      payProcessing: "Confirmăm plata cu PayPal…",
+      payError: "Plata nu a fost finalizată. Nu ți s-a debitat nimic.",
+      payClaimFail: "Plata a fost primită, dar nu am putut activa planul acum. Păstrează acest număr de plată: {id}. Lipește-l mai sus pentru a reîncerca sau scrie-ne.",
+      recoverHelp: "Ai pierdut codul? Scrie mai sus numărul tranzacției din chitanța PayPal și se recuperează automat.",
       navPlans: "Planuri",
       plansTitle: "Planuri",
       plansIntro: "Plată unică. Fără reînnoire automată. La final revii la planul Gratuit fără nicio plată, iar datele tale se păstrează.",
@@ -82,6 +94,12 @@
       renewEarly: "Dacă cumperi alt plan înainte să se încheie cel actual, se păstrează data de final cea mai îndepărtată."
     },
     en: {
+      payRejected: "This number doesn't match a valid payment (it doesn't exist, isn't completed, was refunded, or the amount isn't a plan price). If you think this is a mistake, write to us.",
+      payAutoNote: "Secure payment with PayPal (card or PayPal account). Your plan activates instantly.",
+      payProcessing: "Confirming your payment with PayPal…",
+      payError: "The payment wasn't completed. You haven't been charged.",
+      payClaimFail: "We received your payment but couldn't activate your plan right now. Keep this payment number: {id}. Paste it above to retry, or write to us.",
+      recoverHelp: "Lost your code? Type the transaction ID from your PayPal receipt above and it's recovered automatically.",
       navPlans: "Plans",
       plansTitle: "Plans",
       plansIntro: "One-time payment. No automatic renewal. When it ends you go back to the Free plan with no charge, and all your data is kept.",

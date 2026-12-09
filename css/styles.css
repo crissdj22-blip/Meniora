@@ -262,3 +262,4 @@ dialog::backdrop { background: #0006; }
 .brand-logo { width: 30px; height: 30px; border-radius: 8px; }
 .hero-logo { width: 110px; height: 110px; border-radius: 26px; box-shadow: 0 8px 24px #0002; }
 .crash { border: 2px solid var(--danger); }
+.ppbox { margin-top: 18px; min-height: 50px; }

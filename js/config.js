@@ -23,6 +23,15 @@
       year: "https://paypal.me/MenioraApp/19.99EUR"
     },
 
+    // PAGO AUTOMÁTICO (opcional). Con los dos campos rellenos, la app muestra el botón
+    // oficial de PayPal y el plan se activa solo al pagar. Vacíos = sistema manual.
+    //   paypalClientId: Client ID (Live) de tu app en developer.paypal.com (es público)
+    //   licenseApi:     dirección de tu servidor en Cloudflare, p. ej. https://meniora-pagos.TU-USUARIO.workers.dev
+    checkout: {
+      paypalClientId: "",
+      licenseApi: ""
+    },
+
     // Correo al que el cliente puede escribir para recibir su código de activación.
     contactEmail: "meniora.app@proton.me",
 
