@@ -94,8 +94,9 @@ test("el correo de contacto tiene un formato válido", () => {
 
 test("la configuración del pago automático es coherente", () => {
   const c = CFG.checkout;
-  assert.ok(c && typeof c.paypalClientId === "string" && typeof c.licenseApi === "string");
-  assert.strictEqual(!!c.paypalClientId, !!c.licenseApi, "rellena los dos campos de checkout o ninguno");
-  if (c.licenseApi) assert.match(c.licenseApi, /^https:\/\/[^/]+\/?$/, "licenseApi debe ser https://… sin ruta");
-  if (c.paypalClientId) assert.match(c.paypalClientId, /^[A-Za-z0-9_-]{20,}$/, "Client ID de PayPal no válido");
+  assert.ok(c && typeof c.licenseApi === "string");
+  if (c.licenseApi) {
+    assert.match(c.licenseApi, /^https:\/\/[^/]+\/?$/, "licenseApi debe ser https://… sin ruta");
+    assert.ok(Object.values(CFG.paymentLinks).every(Boolean), "el pago automático necesita los enlaces de pago de los 3 planes");
+  }
 });

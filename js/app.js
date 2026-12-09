@@ -536,8 +536,13 @@
     $("planStatus").innerHTML = "<h2>" + esc(t("currentPlan")) + ": <strong>" + esc(lic ? planName(lic.plan) : planName("free")) + "</strong></h2><p>" +
       esc(lic ? fmt(t("activeUntil"), { date: fmtDate(lic.expires), days: LIC.daysLeft(lic.expires) }) : t("freeActive")) + "</p>" +
       '<p class="muted small">' + esc(t("noAutoRenew")) + "</p>" +
-      (lic ? '<button class="btn ghost" type="button" id="icsBtn">📅 ' + esc(t("addReminder")) + "</button>" : "");
+      (lic ? '<button class="btn ghost" type="button" id="icsBtn">📅 ' + esc(t("addReminder")) + "</button>" : "") +
+      (lic && typeof lic.code === "string" ? ' <button class="btn ghost" type="button" id="copyCodeBtn">🔑 ' + esc(t("copyCode")) + '</button><p class="muted small">' + esc(t("copyCodeHelp")) + "</p>" : "");
     if (lic) $("icsBtn").addEventListener("click", () => downloadIcs(lic));
+    if (lic && typeof lic.code === "string") $("copyCodeBtn").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(lic.code); toast(t("copied")); }
+      catch (e) { prompt(t("copyCode"), lic.code); }
+    });
 
     const li = (arr) => "<ul>" + arr.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>";
     let html = '<div class="card plan' + (lic ? "" : " current") + '"><h2>' + esc(planName("free")) + '</h2><div class="price">' + money(0) + "</div>" + li(t("featFree")) + "</div>";
@@ -547,98 +552,76 @@
         (id === "year" ? '<span class="badge">−' + Math.round((1 - pl.price / (CFG.plans.month.price * 12)) * 100) + "%</span>" : "") +
         "<h2>" + esc(planName(id)) + '</h2><div class="price">' + money(pl.price) + '</div><div class="per">' + esc(t("perPlan")) + " · " +
         esc(fmt(t("planDays"), { days: pl.days })) + "</div>" + li(t("featPremium")) +
-        (AUTO ? '<div class="ppbox" id="pp-' + id + '"></div>' : fallbackLink(id)) +
+        fallbackLink(id) +
         "</div>";
     });
     $("planCards").innerHTML = html;
     $("payNote").textContent = AUTO ? t("payAutoNote") + " " + t("recoverHelp") : t("payNote");
-    if (AUTO) renderPaypalButtons();
     $("payContact").textContent = CFG.contactEmail ? fmt(t("payContact"), { email: CFG.contactEmail }) : "";
   }
 
-  // ---------- Pago automático con PayPal ----------
-  const AUTO = !!(CFG.checkout && CFG.checkout.paypalClientId && CFG.checkout.licenseApi);
-  const PAYMENT_ID_RE = /^[A-Z0-9]{10,30}$/;
-  let ppPromise = null;
+  // ---------- Pago automático con Stripe ----------
+  // El enlace de pago de Stripe devuelve al cliente a la app con #paid=<id de la compra>.
+  // Un servidor (worker/meniora-pagos.mjs) comprueba la compra con Stripe y firma el código.
+  const AUTO = !!(CFG.checkout && CFG.checkout.licenseApi);
+  const SESSION_RE = /^cs_(live|test)_[A-Za-z0-9]{10,200}$/;
+  const PENDING_KEY = "meniora.pendingPayment";
+  let claiming = false;
 
-  function loadPaypal() {
-    if (window.paypal && window.paypal.Buttons) return Promise.resolve(window.paypal);
-    if (!ppPromise) {
-      ppPromise = new Promise((resolve, reject) => {
-        const locale = { es: "es_ES", ro: "ro_RO", en: "en_GB" }[state.lang] || "es_ES";
-        const s = document.createElement("script");
-        s.src = "https://www.paypal.com/sdk/js?client-id=" + encodeURIComponent(CFG.checkout.paypalClientId) +
-          "&currency=" + CFG.currency + "&intent=capture&components=buttons&locale=" + locale;
-        s.onload = () => (window.paypal && window.paypal.Buttons ? resolve(window.paypal) : reject(new Error("paypal")));
-        s.onerror = () => { ppPromise = null; s.remove(); reject(new Error("paypal")); };
-        document.head.appendChild(s);
-      });
-    }
-    return ppPromise;
+  function pending(id) {
+    try {
+      if (id === undefined) return localStorage.getItem(PENDING_KEY) || "";
+      if (id) localStorage.setItem(PENDING_KEY, id); else localStorage.removeItem(PENDING_KEY);
+    } catch (e) { /* almacenamiento no disponible */ }
+    return id || "";
   }
 
-  /** Pide al servidor el código de un pago y lo activa. Reintenta si falla la red. */
-  async function claimLicense(paymentId) {
+  /** Pide al servidor el código de una compra y lo activa. Reintenta si falla la red. */
+  async function claimLicense(sessionId) {
+    if (claiming) return false;
+    claiming = true;
     const msg = $("codeMsg");
+    pending(sessionId); // se guarda hasta tener respuesta definitiva: si se cierra la app, se reintenta al volver
     msg.textContent = t("payProcessing");
     toast(t("payProcessing"));
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const res = await fetch(CFG.checkout.licenseApi.replace(/\/$/, "") + "/license", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ captureId: paymentId })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.code) {
-          msg.textContent = "";
-          return activateCode(data.code);
-        }
-        if (res.status >= 400 && res.status < 500) {
-          // Respuesta definitiva: el pago no existe, no está completado, se devolvió o el importe no cuadra.
-          msg.textContent = t("payRejected") + (CFG.contactEmail ? " " + CFG.contactEmail : "");
-          return false;
-        }
-      } catch (e) { /* red: reintentar */ }
-      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    try {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const res = await fetch(CFG.checkout.licenseApi.replace(/\/$/, "") + "/license", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.code) {
+            pending("");
+            msg.textContent = "";
+            return await activateCode(data.code);
+          }
+          if (res.status >= 400 && res.status < 500) {
+            // Respuesta definitiva: la compra no existe, no está pagada, se devolvió o no es de un plan.
+            pending("");
+            msg.textContent = t("payRejected") + (CFG.contactEmail ? " " + CFG.contactEmail : "");
+            return false;
+          }
+        } catch (e) { /* red: reintentar */ }
+        await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      }
+      msg.textContent = t("payClaimFail") + (CFG.contactEmail ? " " + CFG.contactEmail : "");
+      return false;
+    } finally {
+      claiming = false;
     }
-    msg.textContent = fmt(t("payClaimFail"), { id: paymentId }) + (CFG.contactEmail ? " " + CFG.contactEmail : "");
-    return false;
   }
 
-  function renderPaypalButtons() {
-    loadPaypal().then((paypal) => {
-      PLAN_IDS.forEach((id) => {
-        const box = $("pp-" + id);
-        if (!box || box.dataset.ready) return;
-        box.dataset.ready = "1";
-        const pl = CFG.plans[id];
-        paypal.Buttons({
-          style: { layout: "vertical", shape: "rect", label: "pay", height: 45 },
-          createOrder: (data, actions) => actions.order.create({
-            intent: "CAPTURE",
-            purchase_units: [{
-              custom_id: id,
-              description: "Meniora " + planName(id) + " · " + fmt(t("planDays"), { days: pl.days }),
-              amount: { currency_code: CFG.currency, value: pl.price.toFixed(2) }
-            }],
-            application_context: { shipping_preference: "NO_SHIPPING", brand_name: "Meniora" }
-          }),
-          onApprove: async (data, actions) => {
-            const details = await actions.order.capture();
-            const capture = details && details.purchase_units && details.purchase_units[0].payments.captures[0];
-            if (!capture || !capture.id) { toast(t("payError")); return; }
-            show("plans");
-            await claimLicense(capture.id);
-          },
-          onCancel: () => toast(t("payError")),
-          onError: () => toast(t("payError"))
-        }).render(box).catch(() => { box.innerHTML = fallbackLink(id); });
-      });
-    }).catch(() => {
-      // Sin conexión o PayPal no disponible: se ofrece el enlace de pago clásico.
-      PLAN_IDS.forEach((id) => { const box = $("pp-" + id); if (box) box.innerHTML = fallbackLink(id); });
-    });
+  /** Vuelta desde Stripe tras pagar. */
+  function handlePaid(sessionId) {
+    show("plans");
+    if (AUTO && SESSION_RE.test(sessionId)) claimLicense(sessionId);
+    else {
+      $("codeMsg").textContent = t("payReceivedManual");
+      toast(t("payReceivedManual"));
+    }
   }
 
   function fallbackLink(id) {
@@ -788,8 +771,8 @@
     $("codeForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const v = $("codeInput").value.trim();
-      // Con pago automático, un número de transacción de PayPal recupera el código.
-      if (AUTO && PAYMENT_ID_RE.test(v.toUpperCase())) claimLicense(v.toUpperCase());
+      // Con pago automático, el identificador de una compra de Stripe (cs_live_…) recupera el código.
+      if (AUTO && SESSION_RE.test(v)) claimLicense(v);
       else activateCode(v);
     });
     $("modalOk").addEventListener("click", () => $("modal").close());
@@ -863,6 +846,15 @@
   save(); // normaliza los datos guardados y crea la copia de seguridad
   function activateFromHash() {
     const h = location.hash.replace("#", "");
+    // Vuelta desde Stripe: ?paid=<id> (o #paid=<id>).
+    let paid = h.indexOf("paid=") === 0 ? decodeURIComponent(h.slice("paid=".length)) : "";
+    try { paid = paid || new URLSearchParams(location.search).get("paid") || ""; } catch (e) { /* ignorar */ }
+    if (paid) {
+      // Se quita de la dirección para no repetirlo al recargar (queda guardado como pendiente).
+      try { history.replaceState(null, "", location.pathname + "#plans"); } catch (e) { /* ignorar */ }
+      handlePaid(paid.trim());
+      return true;
+    }
     if (h.indexOf("activate=") !== 0) return false;
     const code = decodeURIComponent(h.slice("activate=".length));
     show("plans");
@@ -875,6 +867,10 @@
   const hash = location.hash.replace("#", "");
   if (activateFromHash()) {
     /* activado desde enlace */
+  } else if (AUTO && pending()) {
+    // Una compra quedó a medias (sin conexión o app cerrada): se termina de activar.
+    show("plans");
+    claimLicense(pending());
   } else if (state.profile) show(VIEWS.includes(hash) && hash !== "welcome" ? hash : "today");
   else show("welcome");
   checkPlan();

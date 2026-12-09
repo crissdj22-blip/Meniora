@@ -19,7 +19,7 @@ App web instalable (PWA) que funciona **sin conexión** en Android, iPhone y ord
 - **Pago único, sin renovación automática.** La app avisa 7, 3 y 1 día antes del final (aviso emergente + banner + recordatorio opcional en el calendario). Al terminar vuelve sola al plan Gratis, sin cobros y conservando los datos.
 
 ## Pagos automáticos
-Ver **[AUTOMATIZAR-PAGOS.md](AUTOMATIZAR-PAGOS.md)**: botón de PayPal dentro de la app y activación instantánea con un servidor gratuito de Cloudflare (`worker/meniora-pagos.mjs`). Mientras no se configure, funciona el sistema manual de abajo.
+Ver **[AUTOMATIZAR-PAGOS.md](AUTOMATIZAR-PAGOS.md)**: el cliente paga con el enlace de Stripe, vuelve a la app y su plan se activa al instante con un servidor gratuito de Cloudflare (`worker/meniora-pagos.mjs`). Mientras no se configure, funciona el sistema manual de abajo.
 
 ## Vender planes manualmente (sin servidor, sin coste fijo)
 

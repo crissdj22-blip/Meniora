@@ -24,12 +24,10 @@
       year: "https://buy.stripe.com/00wfZhdkA5jsfmMgctbZe03"
     },
 
-    // PAGO AUTOMÁTICO (opcional). Con los dos campos rellenos, la app muestra el botón
-    // oficial de PayPal y el plan se activa solo al pagar. Vacíos = sistema manual.
-    //   paypalClientId: Client ID (Live) de tu app en developer.paypal.com (es público)
-    //   licenseApi:     dirección de tu servidor en Cloudflare, p. ej. https://meniora-pagos.TU-USUARIO.workers.dev
+    // PAGO AUTOMÁTICO (opcional, ver AUTOMATIZAR-PAGOS.md). Con licenseApi relleno, al volver
+    // de Stripe el plan se activa solo. Vacío = sistema manual (el código se envía por correo).
+    //   licenseApi: dirección de tu servidor en Cloudflare, p. ej. https://meniora-pagos.TU-USUARIO.workers.dev
     checkout: {
-      paypalClientId: "",
       licenseApi: ""
     },
 

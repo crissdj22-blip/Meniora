@@ -1,65 +1,102 @@
-# Pagos automáticos de Meniora (gratis)
+# Pagos automáticos de Meniora con Stripe (gratis)
 
-Con esto, el cliente paga **dentro de la app** con el botón oficial de PayPal y su plan
-se activa **al instante**. No tienes que generar ni enviar códigos.
+Con esto, el cliente paga con el enlace de Stripe y **vuelve solo a Meniora con su plan
+ya activado**. No tienes que generar ni enviar códigos.
 
 ```
-Cliente pulsa "PayPal" → paga → servidor Cloudflare pregunta a PayPal si el pago es real
-→ si es correcto, firma el código → la app se activa sola
+Cliente pulsa "Pagar" → paga en Stripe → Stripe le devuelve a Meniora (?paid=cs_live_…)
+→ la app pregunta a tu servidor de Cloudflare → el servidor comprueba la compra con Stripe
+→ si es correcta, firma el código → la app se activa sola
 ```
 
-Mientras no completes estos pasos, la app sigue con el sistema manual (PayPal.me + admin.html).
+Mientras no completes los pasos, la app sigue con el sistema manual (te llega el aviso de
+Stripe y envías el código desde `admin.html`).
+
+> 🔒 **Nunca envíes a nadie** (tampoco por chat) tu clave secreta de Stripe (`sk_live_…` /
+> `rk_live_…`) ni tu archivo `slimsmart-clave-privada.json`. Solo se pegan en Cloudflare.
 
 ---
 
-## Paso 1 · PayPal: crear la "app" de pagos (5 min)
-Necesitas una **cuenta PayPal Business** (gratuita).
+## Paso 1 · Stripe: crear una clave restringida de solo lectura (3 min)
 
-1. Entra en **https://developer.paypal.com** con tu cuenta PayPal Business.
-2. Ve a **Apps & Credentials** y, arriba, cambia de **Sandbox** a **Live**.
-3. Pulsa **Create App** → nombre: `Meniora` → tipo **Merchant** → **Create App**.
-4. Verás dos datos:
-   - **Client ID** → es público, **me lo puedes enviar**.
-   - **Secret** → es privado, **no lo envíes a nadie**: lo pegarás tú en Cloudflare (paso 2).
+1. En el Dashboard de Stripe: **Desarrolladores → Claves de API → Crear clave restringida**.
+2. Nombre: `meniora-pagos`.
+3. Permisos en **Lectura** (todo lo demás en **Ninguno**):
+   - **Checkout Sessions**
+   - **PaymentIntents**
+   - **Charges** (Cargos)
+   - **Products** y **Prices** (Productos y Precios)
+4. **Crear clave** y copia la clave `rk_live_…` (la necesitas en el paso 2).
+
+Esta clave solo puede *leer* compras: no puede cobrar, devolver ni mover dinero.
 
 ## Paso 2 · Cloudflare: crear el servidor gratuito (10 min)
-1. Crea una cuenta gratis en **https://dash.cloudflare.com/sign-up**.
-2. Menú **Workers & Pages** → **Create** → **Create Worker** → nombre: `meniora-pagos` → **Deploy**.
-3. Pulsa **Edit code**, borra todo el código de ejemplo y pega el contenido de
-   **https://github.com/crissdj22-blip/Meniora/blob/main/worker/meniora-pagos.mjs**
-   (botón **Raw** → seleccionar todo → copiar). Pulsa **Deploy**.
-4. Ve a **Settings → Variables and Secrets** y añade estas 4:
+
+1. Crea una cuenta gratuita en **https://dash.cloudflare.com/sign-up**.
+2. Menú **Workers y Pages → Crear → Crear Worker** → nombre: `meniora-pagos` → **Implementar**.
+3. Pulsa **Editar código**, borra todo y pega el contenido de
+   [`worker/meniora-pagos.mjs`](worker/meniora-pagos.mjs)
+   (versión en bruto: `https://raw.githubusercontent.com/crissdj22-blip/Meniora/main/worker/meniora-pagos.mjs`).
+   Pulsa **Implementar**.
+4. Ve a **Configuración → Variables y secretos** y añade:
 
    | Nombre | Tipo | Valor |
    |---|---|---|
-   | `PAYPAL_CLIENT_ID` | Text | el Client ID del paso 1 |
-   | `PAYPAL_SECRET` | **Secret** | el Secret del paso 1 |
-   | `LICENSE_PRIVATE_JWK` | **Secret** | todo el contenido de tu archivo `slimsmart-clave-privada.json` |
-   | `ALLOWED_ORIGIN` | Text | `https://crissdj22-blip.github.io` |
+   | `STRIPE_SECRET_KEY` | **Secreto** | la clave `rk_live_…` del paso 1 |
+   | `LICENSE_PRIVATE_JWK` | **Secreto** | todo el contenido de tu archivo `slimsmart-clave-privada.json` |
+   | `ALLOWED_ORIGIN` | Texto | `https://crissdj22-blip.github.io` |
 
-5. Pulsa **Deploy**. Copia la dirección del servidor (algo como `https://meniora-pagos.TU-USUARIO.workers.dev`).
-6. Ábrela en el navegador: debe mostrar `"configured":true`.
+5. Abre la dirección del Worker (algo como `https://meniora-pagos.TU-USUARIO.workers.dev`).
+   Debe mostrar `"configured": true`.
 
-## Paso 3 · Envíame dos datos
-- El **Client ID** de PayPal.
-- La **dirección** del servidor de Cloudflare.
+## Paso 3 · Conectar la app
 
-Yo los pongo en `js/config.js` → `checkout`, lo pruebo y lo publico.
+Pon esa dirección en `js/config.js`:
+
+```js
+checkout: {
+  licenseApi: "https://meniora-pagos.TU-USUARIO.workers.dev"
+},
+```
+
+(La dirección es pública, se puede compartir sin problema.)
+
+## Paso 4 · Stripe: que el cliente vuelva a Meniora tras pagar
+
+En cada uno de los **3 enlaces de pago** (Enlaces de pago → el enlace → **Editar**):
+
+1. Pestaña **Después del pago** → **No mostrar página de confirmación** → **Redirigir a tu sitio web**.
+2. Pega exactamente (incluido `{CHECKOUT_SESSION_ID}`, Stripe lo sustituye solo):
+
+   ```
+   https://crissdj22-blip.github.io/Meniora/?paid={CHECKOUT_SESSION_ID}
+   ```
+3. **Guardar**.
+
+## Paso 5 · Probar
+
+Compra tú el plan de 2,99 € con tu tarjeta: al terminar deberías volver a Meniora con
+Premium activado. Después devuélvete el dinero en Stripe (**Pagos → el pago → Reembolsar**).
 
 ---
 
-## Qué comprueba el servidor antes de activar un plan
-- Que el pago **existe** en tu cuenta de PayPal y está **completado**.
-- Que **no se ha devuelto** (reembolsos → no se activa).
-- Que el importe es **exactamente** el de un plan, en euros.
-- El plan dura desde el día del pago: pagar dos veces el mismo pago no alarga nada.
+## Qué comprueba el servidor
 
-El servidor **no guarda datos**. Si un cliente pierde su código, escribe en la app el
-número de transacción de su recibo de PayPal y se recupera solo.
+- La compra existe en **tu** cuenta de Stripe, está **completa y pagada**.
+- No se ha **devuelto** ni tiene una **disputa** abierta.
+- Es exactamente **un** producto de un plan: por la clave de búsqueda del precio
+  (`meniora_month`, `meniora_quarter`, `meniora_year`) o por su importe en euros
+  (2,99 / 6,99 / 19,99).
+- La fecha final se calcula desde el día del pago, así que pedir el código otra vez
+  da siempre el mismo resultado (no se puede alargar el plan).
 
-## Si cambias precios
-Cámbialos en `js/config.js` **y** en `worker/meniora-pagos.mjs` (y vuelve a pegarlo en
-Cloudflare). Una prueba automática avisa si no coinciden.
+## Si algo falla
 
-## Coste
-Cloudflare Workers gratis: 100.000 peticiones al día. PayPal cobra su comisión habitual por venta.
+- **Sin conexión al volver de Stripe:** la compra queda guardada en el móvil y se activa
+  sola la próxima vez que se abre Meniora.
+- **El cliente pagó en Safari y usa Meniora instalada (iPhone):** en *Planes* pulsa
+  **🔑 Copiar mi código** y lo pega en la app instalada.
+- **Cambio de móvil o código perdido:** el cliente te escribe; buscas su pago en Stripe y
+  le envías un código desde `admin.html` (con la misma fecha final).
+- **Desactivar la automatización:** deja `licenseApi: ""` en `js/config.js`. Si los
+  enlaces siguen redirigiendo a Meniora, la app muestra "Recibirás tu código por correo".

@@ -1,4 +1,4 @@
-// Pruebas del servidor de pagos automáticos (PayPal simulado).
+// Pruebas del servidor de pagos automáticos (Stripe simulado).
 const test = require("node:test");
 const assert = require("node:assert");
 const L = require("../js/license.js");
@@ -10,32 +10,36 @@ test.before(async () => {
   keys = await L.generateKeyPair();
 });
 
+const SID = "cs_live_a1B2c3D4e5F6g7H8i9J0kLmNoPqRsTuVwXyZ";
 function env() {
-  return { PAYPAL_CLIENT_ID: "id", PAYPAL_SECRET: "secret", LICENSE_PRIVATE_JWK: JSON.stringify(keys.privateJwk), ALLOWED_ORIGIN: "https://crissdj22-blip.github.io" };
+  return { STRIPE_SECRET_KEY: "rk_live_x", LICENSE_PRIVATE_JWK: JSON.stringify(keys.privateJwk), ALLOWED_ORIGIN: "https://crissdj22-blip.github.io" };
 }
-function fakePaypal(capture, status = 200) {
+function fakeStripe(session, status = 200) {
   const calls = [];
   const fn = async (url, opts) => {
     calls.push(url);
-    if (url.endsWith("/v1/oauth2/token")) {
-      assert.match(opts.headers.Authorization, /^Basic /);
-      return new Response(JSON.stringify({ access_token: "tok" }), { status: 200 });
-    }
-    assert.strictEqual(opts.headers.Authorization, "Bearer tok");
-    return new Response(JSON.stringify(capture), { status });
+    assert.strictEqual(opts.headers.Authorization, "Bearer rk_live_x");
+    assert.ok(url.startsWith("https://api.stripe.com/v1/checkout/sessions/" + SID + "?"));
+    return new Response(JSON.stringify(session), { status });
   };
   fn.calls = calls;
   return fn;
 }
-const cap = (over) => Object.assign({ id: "8AB12345CD678901E", status: "COMPLETED", amount: { currency_code: "EUR", value: "6.99" }, create_time: "2026-12-09T10:00:00Z" }, over);
+const price = (over) => Object.assign({ currency: "eur", unit_amount: 699, lookup_key: null }, over);
+const sess = (over) => Object.assign({
+  id: SID, mode: "payment", status: "complete", payment_status: "paid",
+  created: Date.UTC(2026, 11, 9, 10) / 1000,
+  line_items: { data: [{ quantity: 1, price: price() }] },
+  payment_intent: { latest_charge: { refunded: false, amount_refunded: 0, disputed: false } }
+}, over);
 
 test("los planes del servidor coinciden con los de la app", () => {
   assert.deepStrictEqual(W.PLANS, CFG.plans);
   assert.strictEqual(W.CURRENCY, CFG.currency);
 });
 
-test("pago real y correcto → código válido para la app", async () => {
-  const out = await W.licenseForCapture("8AB12345CD678901E", env(), fakePaypal(cap()));
+test("compra pagada y correcta → código válido para la app", async () => {
+  const out = await W.licenseForSession(SID, env(), fakeStripe(sess()));
   assert.strictEqual(out.status, 200);
   assert.strictEqual(out.body.plan, "quarter");
   assert.strictEqual(out.body.expires, "2027-03-08"); // 90 días contando el 9 de diciembre
@@ -44,39 +48,54 @@ test("pago real y correcto → código válido para la app", async () => {
   assert.strictEqual(v.expires, "2027-03-08");
 });
 
-test("el mismo pago siempre da el mismo plan y fecha (recuperable)", async () => {
-  const a = await W.licenseForCapture("8AB12345CD678901E", env(), fakePaypal(cap()));
-  const b = await W.licenseForCapture("8AB12345CD678901E", env(), fakePaypal(cap()));
+test("reconoce el plan por la clave de búsqueda del precio", async () => {
+  const out = await W.licenseForSession(SID, env(), fakeStripe(sess({ line_items: { data: [{ quantity: 1, price: price({ lookup_key: "meniora_year", unit_amount: 1999 }) }] } })));
+  assert.strictEqual(out.body.plan, "year");
+  assert.strictEqual(out.body.expires, "2027-12-08");
+});
+
+test("la misma compra siempre da el mismo plan y fecha (recuperable)", async () => {
+  const a = await W.licenseForSession(SID, env(), fakeStripe(sess()));
+  const b = await W.licenseForSession(SID, env(), fakeStripe(sess()));
   assert.deepStrictEqual([a.body.plan, a.body.expires], [b.body.plan, b.body.expires]);
 });
 
-test("rechaza importes que no son de un plan (por ejemplo, 1 €)", async () => {
-  const out = await W.licenseForCapture("8AB12345CD678901E", env(), fakePaypal(cap({ amount: { currency_code: "EUR", value: "1.00" } })));
-  assert.strictEqual(out.body.error, "wrong_amount");
-  const usd = await W.licenseForCapture("8AB12345CD678901E", env(), fakePaypal(cap({ amount: { currency_code: "USD", value: "6.99" } })));
-  assert.strictEqual(usd.body.error, "wrong_amount");
-});
-
-test("rechaza pagos devueltos, pendientes o inexistentes", async () => {
-  for (const s of ["REFUNDED", "PARTIALLY_REFUNDED", "PENDING", "DECLINED"]) {
-    const out = await W.licenseForCapture("8AB12345CD678901E", env(), fakePaypal(cap({ status: s })));
-    assert.strictEqual(out.body.error, "not_completed", s);
+test("rechaza precios que no son de un plan, otras monedas o cantidades distintas de 1", async () => {
+  for (const li of [
+    [{ quantity: 1, price: price({ unit_amount: 100 }) }],
+    [{ quantity: 1, price: price({ currency: "usd" }) }],
+    [{ quantity: 2, price: price() }],
+    [{ quantity: 1, price: price() }, { quantity: 1, price: price() }],
+    []
+  ]) {
+    const out = await W.licenseForSession(SID, env(), fakeStripe(sess({ line_items: { data: li } })));
+    assert.strictEqual(out.body.error, "wrong_amount", JSON.stringify(li));
   }
-  const nf = await W.licenseForCapture("8AB12345CD678901E", env(), fakePaypal({}, 404));
-  assert.strictEqual(nf.body.error, "not_found");
 });
 
-test("rechaza números de pago mal formados sin llamar a PayPal", async () => {
-  const f = fakePaypal(cap());
-  for (const id of ["", "abc", "../../v1/x", "8AB12345CD678901E?x=1"]) {
-    assert.strictEqual((await W.licenseForCapture(id, env(), f)).body.error, "invalid_id");
+test("rechaza compras sin pagar, abiertas, devueltas, disputadas o inexistentes", async () => {
+  for (const over of [{ payment_status: "unpaid" }, { status: "open" }, { status: "expired" }, { mode: "subscription" }]) {
+    assert.strictEqual((await W.licenseForSession(SID, env(), fakeStripe(sess(over)))).body.error, "not_completed", JSON.stringify(over));
+  }
+  for (const ch of [{ refunded: true }, { amount_refunded: 100 }, { disputed: true }]) {
+    const out = await W.licenseForSession(SID, env(), fakeStripe(sess({ payment_intent: { latest_charge: Object.assign({ refunded: false, amount_refunded: 0, disputed: false }, ch) } })));
+    assert.strictEqual(out.body.error, "refunded", JSON.stringify(ch));
+  }
+  assert.strictEqual((await W.licenseForSession(SID, env(), fakeStripe({}, 404))).body.error, "not_found");
+});
+
+test("rechaza identificadores mal formados sin llamar a Stripe", async () => {
+  const f = fakeStripe(sess());
+  for (const id of ["", "abc", "cs_live_../../v1/charges", SID + "?expand[]=x", "pi_123456789012345"]) {
+    assert.strictEqual((await W.licenseForSession(id, env(), f)).body.error, "invalid_id", id);
   }
   assert.strictEqual(f.calls.length, 0);
 });
 
-test("sin configurar → avisa sin llamar a PayPal", async () => {
-  const out = await W.licenseForCapture("8AB12345CD678901E", {}, fakePaypal(cap()));
-  assert.strictEqual(out.body.error, "not_configured");
+test("sin configurar → avisa sin llamar a Stripe", async () => {
+  const f = fakeStripe(sess());
+  assert.strictEqual((await W.licenseForSession(SID, {}, f)).body.error, "not_configured");
+  assert.strictEqual(f.calls.length, 0);
 });
 
 test("el servidor responde a la app (CORS) y a /", async () => {
@@ -85,4 +104,9 @@ test("el servidor responde a la app (CORS) y a /", async () => {
   assert.strictEqual(pre.headers.get("Access-Control-Allow-Origin"), "https://crissdj22-blip.github.io");
   const health = await (await W.default.fetch(new Request("https://x.workers.dev/"), env())).json();
   assert.deepStrictEqual(health, { ok: true, service: "meniora-pagos", configured: true });
+});
+
+test("la app y el servidor aceptan el mismo formato de identificador", () => {
+  const app = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("const SESSION_RE = " + W.SESSION_RE.toString() + ";"));
 });

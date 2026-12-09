@@ -1,19 +1,21 @@
 /* =====================================================================
- * Meniora — servidor de pagos automáticos (Cloudflare Workers, plan gratuito)
+ * Meniora — servidor de pagos automáticos con Stripe
+ * (Cloudflare Workers, plan gratuito)
  *
- * Qué hace: recibe el número de un pago de PayPal, pregunta a PayPal si es
- * real, está completado, no se ha devuelto y es del importe exacto de un plan.
- * Si todo cuadra, devuelve un código de activación firmado.
+ * Qué hace: cuando un cliente paga con un enlace de pago de Stripe, Stripe lo
+ * devuelve a la app con el identificador de su compra (cs_live_…). La app se
+ * lo manda a este servidor, que pregunta a Stripe si esa compra es real, está
+ * pagada, no se ha devuelto y es de un plan. Si todo cuadra, devuelve un
+ * código de activación firmado y la app se activa sola.
  *
- * No guarda ningún dato. El mismo pago siempre da el mismo plan y la misma
- * fecha final, así que el cliente puede recuperar su código cuando quiera.
+ * No guarda ningún dato. La misma compra siempre da el mismo plan y la misma
+ * fecha final, así que se puede pedir el código otra vez sin problema.
  *
  * Variables que hay que configurar en Cloudflare (Settings → Variables):
- *   PAYPAL_CLIENT_ID     (texto)   Client ID de la app de PayPal (modo Live)
- *   PAYPAL_SECRET        (secreto) Secret de la app de PayPal
+ *   STRIPE_SECRET_KEY    (secreto) clave restringida de Stripe (rk_live_…) de solo
+ *                                  lectura: Checkout Sessions, PaymentIntents, Charges
  *   LICENSE_PRIVATE_JWK  (secreto) contenido de slimsmart-clave-privada.json
  *   ALLOWED_ORIGIN       (texto)   https://crissdj22-blip.github.io
- *   PAYPAL_API           (opcional) https://api-m.sandbox.paypal.com para pruebas
  * ===================================================================== */
 
 // Deben coincidir con js/config.js (lo comprueba una prueba automática).
@@ -24,8 +26,10 @@ export const PLANS = {
 };
 export const CURRENCY = "EUR";
 
-const PAYPAL_LIVE = "https://api-m.paypal.com";
-const CAPTURE_RE = /^[A-Z0-9]{10,30}$/;
+// Claves de búsqueda opcionales de los precios en Stripe.
+const LOOKUP = { meniora_month: "month", meniora_quarter: "quarter", meniora_year: "year" };
+const STRIPE_API = "https://api.stripe.com";
+export const SESSION_RE = /^cs_(live|test)_[A-Za-z0-9]{10,200}$/;
 
 function b64url(bytes) {
   let s = "";
@@ -54,47 +58,40 @@ export async function signLicense(privateJwk, payload) {
   return "SS1." + body + "." + b64url(sig);
 }
 
-/** Qué plan corresponde a un importe exacto (o null). */
-export function planForAmount(value, currency, hint) {
-  if (currency !== CURRENCY) return null;
-  const cents = Math.round(Number(value) * 100);
-  if (hint && PLANS[hint] && Math.round(PLANS[hint].price * 100) === cents) return hint;
-  return Object.keys(PLANS).find((id) => Math.round(PLANS[id].price * 100) === cents) || null;
+/** Qué plan es un precio de Stripe: por su clave de búsqueda o por su importe exacto en euros. */
+export function planForPrice(price) {
+  if (!price) return null;
+  if (price.lookup_key && LOOKUP[price.lookup_key]) return LOOKUP[price.lookup_key];
+  if (String(price.currency || "").toUpperCase() !== CURRENCY) return null;
+  return Object.keys(PLANS).find((id) => Math.round(PLANS[id].price * 100) === price.unit_amount) || null;
 }
 
-async function paypalToken(env, fetchFn) {
-  const api = env.PAYPAL_API || PAYPAL_LIVE;
-  const res = await fetchFn(api + "/v1/oauth2/token", {
-    method: "POST",
-    headers: {
-      Authorization: "Basic " + btoa(env.PAYPAL_CLIENT_ID + ":" + env.PAYPAL_SECRET),
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body: "grant_type=client_credentials"
-  });
-  if (!res.ok) throw new Error("paypal_auth");
-  return (await res.json()).access_token;
-}
+/** Lógica principal: identificador de compra de Stripe → código de activación. */
+export async function licenseForSession(sessionId, env, fetchFn = fetch) {
+  if (!SESSION_RE.test(sessionId || "")) return { status: 400, body: { error: "invalid_id" } };
+  if (!env.STRIPE_SECRET_KEY || !env.LICENSE_PRIVATE_JWK) return { status: 503, body: { error: "not_configured" } };
 
-/** Lógica principal: número de pago → código de activación. */
-export async function licenseForCapture(captureId, env, fetchFn = fetch) {
-  if (!CAPTURE_RE.test(captureId || "")) return { status: 400, body: { error: "invalid_id" } };
-  if (!env.PAYPAL_CLIENT_ID || !env.PAYPAL_SECRET || !env.LICENSE_PRIVATE_JWK) return { status: 503, body: { error: "not_configured" } };
-
-  const token = await paypalToken(env, fetchFn);
-  const api = env.PAYPAL_API || PAYPAL_LIVE;
-  const res = await fetchFn(api + "/v2/payments/captures/" + captureId, { headers: { Authorization: "Bearer " + token } });
+  const url = STRIPE_API + "/v1/checkout/sessions/" + sessionId +
+    "?expand[]=line_items&expand[]=payment_intent.latest_charge";
+  const res = await fetchFn(url, { headers: { Authorization: "Bearer " + env.STRIPE_SECRET_KEY } });
   if (res.status === 404) return { status: 404, body: { error: "not_found" } };
-  if (!res.ok) return { status: 502, body: { error: "paypal_error" } };
-  const cap = await res.json();
+  if (!res.ok) return { status: 502, body: { error: "stripe_error" } };
+  const s = await res.json();
 
-  if (cap.status !== "COMPLETED") return { status: 402, body: { error: "not_completed", paypalStatus: cap.status } };
-  const plan = planForAmount(cap.amount && cap.amount.value, cap.amount && cap.amount.currency_code, cap.custom_id);
+  if (s.mode !== "payment" || s.status !== "complete" || s.payment_status !== "paid") {
+    return { status: 402, body: { error: "not_completed" } };
+  }
+  const charge = s.payment_intent && s.payment_intent.latest_charge;
+  if (charge && typeof charge === "object" && (charge.refunded || charge.amount_refunded > 0 || charge.disputed)) {
+    return { status: 402, body: { error: "refunded" } };
+  }
+  const items = (s.line_items && s.line_items.data) || [];
+  const plan = items.length === 1 && items[0].quantity === 1 ? planForPrice(items[0].price) : null;
   if (!plan) return { status: 402, body: { error: "wrong_amount" } };
 
-  const expires = expiryFrom(cap.create_time, PLANS[plan].days);
+  const expires = expiryFrom(s.created * 1000, PLANS[plan].days);
   const priv = typeof env.LICENSE_PRIVATE_JWK === "string" ? JSON.parse(env.LICENSE_PRIVATE_JWK) : env.LICENSE_PRIVATE_JWK;
-  const code = await signLicense(priv, { p: plan, e: expires, i: "pp-" + captureId });
+  const code = await signLicense(priv, { p: plan, e: expires, i: "st-" + sessionId.slice(-16) });
   return { status: 200, body: { code, plan, expires } };
 }
 
@@ -115,12 +112,12 @@ export default {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
     if (req.method === "GET" && url.pathname === "/") {
-      return new Response(JSON.stringify({ ok: true, service: "meniora-pagos", configured: !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET && env.LICENSE_PRIVATE_JWK) }), { headers });
+      return new Response(JSON.stringify({ ok: true, service: "meniora-pagos", configured: !!(env.STRIPE_SECRET_KEY && env.LICENSE_PRIVATE_JWK) }), { headers });
     }
     if (req.method === "POST" && url.pathname === "/license") {
       try {
         const data = await req.json().catch(() => ({}));
-        const out = await licenseForCapture(String(data.captureId || "").trim().toUpperCase(), env);
+        const out = await licenseForSession(String(data.sessionId || "").trim(), env);
         return new Response(JSON.stringify(out.body), { status: out.status, headers });
       } catch (e) {
         return new Response(JSON.stringify({ error: "server_error" }), { status: 500, headers });
