@@ -72,3 +72,12 @@ test("ninguna clave privada se ha subido por error", () => {
     assert.ok(!/"d"\s*:\s*"[A-Za-z0-9_-]{40,}"/.test(s) && !/PRIVATE KEY-----/.test(s), "posible clave privada en " + path.relative(ROOT, f));
   });
 });
+
+test("el importe de cada enlace de PayPal coincide con el precio del plan", () => {
+  for (const [id, p] of Object.entries(CFG.plans)) {
+    const m = /paypal\.me\/[^/]+\/([\d.]+)([A-Z]{3})?$/i.exec(CFG.paymentLinks[id] || "");
+    if (!m) continue;
+    assert.strictEqual(Number(m[1]), p.price, id + ": el enlace cobra " + m[1] + " pero el plan cuesta " + p.price);
+    if (m[2]) assert.strictEqual(m[2].toUpperCase(), CFG.currency, id + ": moneda distinta");
+  }
+});

@@ -18,9 +18,9 @@
     // Déjalo vacío ("") y el botón de pago aparecerá como "no disponible".
     // IMPORTANTE: configura los enlaces como pago único, nunca como suscripción.
     paymentLinks: {
-      month: "",
-      quarter: "",
-      year: ""
+      month: "https://paypal.me/MenioraApp/2.99EUR",
+      quarter: "https://paypal.me/MenioraApp/6.99EUR",
+      year: "https://paypal.me/MenioraApp/19.99EUR"
     },
 
     // Correo al que el cliente puede escribir para recibir su código de activación.
