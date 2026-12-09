@@ -24,7 +24,7 @@
     },
 
     // Correo al que el cliente puede escribir para recibir su código de activación.
-    contactEmail: "",
+    contactEmail: "meniora.app@proton.me",
 
     // Nombre del vendedor que aparece en los términos legales.
     sellerName: "Meniora",

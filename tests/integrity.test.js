@@ -81,3 +81,7 @@ test("el importe de cada enlace de PayPal coincide con el precio del plan", () =
     if (m[2]) assert.strictEqual(m[2].toUpperCase(), CFG.currency, id + ": moneda distinta");
   }
 });
+
+test("el correo de contacto tiene un formato válido", () => {
+  assert.ok(CFG.contactEmail === "" || /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(CFG.contactEmail), "correo no válido");
+});
