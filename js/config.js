@@ -18,9 +18,10 @@
     // Déjalo vacío ("") y el botón de pago aparecerá como "no disponible".
     // IMPORTANTE: configura los enlaces como pago único, nunca como suscripción.
     paymentLinks: {
-      month: "https://paypal.me/MenioraApp/2.99EUR",
-      quarter: "https://paypal.me/MenioraApp/6.99EUR",
-      year: "https://paypal.me/MenioraApp/19.99EUR"
+      // Desactivados: sin acceso a la cuenta PayPal MenioraApp. Pendiente: enlaces de Stripe.
+      month: "",
+      quarter: "",
+      year: ""
     },
 
     // PAGO AUTOMÁTICO (opcional). Con los dos campos rellenos, la app muestra el botón
