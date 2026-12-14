@@ -1,5 +1,5 @@
 /* Meniora — service worker: funciona sin conexión. */
-const CACHE = "meniora-v2.5.1";
+const CACHE = "meniora-v2.6.0";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,12 +11,13 @@ const ASSETS = [
   "./legal.html",
   "./js/calc.js",
   "./js/i18n.js",
+  "./js/platos-img.js",
   "./js/app.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/maskable-512.png",
-  "./icons/apple-touch-icon.png"
+  "./icons/apple-touch-icon.png",
 ];
 
 self.addEventListener("install", (e) => {

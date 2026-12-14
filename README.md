@@ -58,7 +58,8 @@ Con la web publicada, ve a <https://www.pwabuilder.com>, pega la URL y genera el
 ```
 index.html            interfaz
 css/styles.css        estilos (claro/oscuro)
-js/data.js            alimentos (kcal/macros por 100 g) y plantillas de menú
+js/data.js            alimentos (kcal/macros por 100 g), plantillas de menú y platos
+js/platos-img.js      foto de cada plato incrustada (ver img/CREDITOS.md)
 js/calc.js            cálculos (probados en tests/)
 js/config.js          ⚙️ precios, enlaces de pago, correo, clave pública
 js/license.js         códigos de activación firmados (ECDSA P-256)

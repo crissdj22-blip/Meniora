@@ -66,6 +66,19 @@ test("cada comida tiene plato con nombre en los 3 idiomas y su desglose suma el 
   });
 });
 
+test("cada plato tiene foto incrustada y se guarda sin conexión", () => {
+  const assets = read("sw.js").match(/const ASSETS = \[([\s\S]*?)\];/)[1];
+  const fotos = require("../js/platos-img.js").flat();
+  assert.strictEqual(fotos.length, 28);
+  assert.strictEqual(new Set(fotos).size, 28, "hay fotos de plato repetidas");
+  fotos.forEach((img) => {
+    assert.match(img, /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/);
+    assert.ok(img.length < 80 * 1024, "foto incrustada demasiado pesada");
+  });
+  assert.ok(assets.includes('"./js/platos-img.js"'), "las fotos no están en la lista sin conexión");
+  assert.ok(read("index.html").includes('src="js/platos-img.js"'), "index.html no carga las fotos");
+});
+
 test("la configuración de planes y pagos es válida", () => {
   assert.match(CFG.appUrl, /^https:\/\/.+\/$/);
   for (const [id, p] of Object.entries(CFG.plans)) {

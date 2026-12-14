@@ -118,6 +118,9 @@
 
   function foodName(id) { return C.FOODS[id].name[state.lang] || C.FOODS[id].name.es; }
   function dishName(day, meal) { const d = C.DISHES[day][meal]; return d[state.lang] || d.es; }
+  function dishPhoto(day, meal) {
+    return '<img class="dish-photo" src="' + window.SS_DISH_IMG[day][meal] + '" alt="' + esc(dishName(day, meal)) + '" width="800" height="500" loading="lazy" decoding="async">';
+  }
   function qtyLabel(id, q) {
     return C.FOODS[id].unit ? q + " " + t("unitPiece") : nf(q) + " g";
   }
@@ -198,6 +201,7 @@
       div.innerHTML =
         '<div class="meal-head"><label class="check"><input type="checkbox"' + (eaten[i] ? " checked" : "") + "> " +
         esc(t("meals")[i]) + '</label><span class="kcal">' + nf(s.kcal) + " kcal</span></div>" +
+        dishPhoto(di, i) +
         '<p class="dish">' + esc(dishName(di, i)) + "</p>" +
         "<ul>" + meal.map(([id, q]) => "<li><span>" + esc(foodName(id)) + '</span><span class="q">' + qtyLabel(id, q) + " · " + nf(C.itemNutrition(id, q).kcal) + " kcal</span></li>").join("") + "</ul>";
       div.querySelector("input").addEventListener("change", (e) => {
@@ -283,6 +287,7 @@
     day.forEach((meal, i) => {
       const s = C.sumMeal(meal);
       html += '<div class="meal"><div class="meal-head"><h3>' + esc(t("meals")[i]) + '</h3><span class="kcal">' + nf(s.kcal) + " kcal</span></div>" +
+        dishPhoto(selectedDay, i) +
         '<p class="dish">' + esc(dishName(selectedDay, i)) + "</p><ul>" +
         meal.map(([id, q]) => {
           const n = C.itemNutrition(id, q);
