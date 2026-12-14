@@ -42,7 +42,7 @@
 
     // Clave PÚBLICA para verificar los códigos de activación (ECDSA P-256).
     // Se genera en admin.html. La clave PRIVADA nunca se sube al repositorio.
-    licensePublicKey: {"kty":"EC","crv":"P-256","x":"_ULXwojNZK9a0-Ioma1YHt3Xmz7BfyYHqIs_wy_Nlkg","y":"786CBnNM-YfsjnhARZyB7wl3uauZAZ4RsVgNL_KlFnk"}
+    licensePublicKey: {"kty":"EC","crv":"P-256","x":"txARck8uqIbbw-X4Saz2ZdvhTwHNngOJOyR7aT3IAnk","y":"Gp1Li6PdqaNTlxahe7paPyU-QUbsoL8rzbfS7pac7qc"}
   };
 
   root.SS_CONFIG = CONFIG;
