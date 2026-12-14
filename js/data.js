@@ -86,6 +86,52 @@
     ]
   ];
 
-  root.SS_DATA = { FOODS, WEEK };
+  // Nombre de plato de cada comida (mismo orden que WEEK: día y comida).
+  const DISHES = [
+    [ // Lunes
+      { es: "Bol de yogur con avena y plátano", ro: "Bol de iaurt cu ovăz și banană", en: "Yogurt bowl with oats and banana" },
+      { es: "Manzana con almendras", ro: "Măr cu migdale", en: "Apple with almonds" },
+      { es: "Pollo a la plancha con arroz y brócoli", ro: "Pui la grătar cu orez și broccoli", en: "Grilled chicken with rice and broccoli" },
+      { es: "Tortilla de patata con ensalada verde", ro: "Omletă de cartofi cu salată verde", en: "Potato omelette with green salad" }
+    ],
+    [ // Martes
+      { es: "Huevos revueltos con pan integral y tomate", ro: "Ouă jumări cu pâine integrală și roșii", en: "Scrambled eggs with wholegrain bread and tomato" },
+      { es: "Yogur con manzana", ro: "Iaurt cu măr", en: "Yogurt with apple" },
+      { es: "Pollo al horno con patata y zanahoria", ro: "Pui la cuptor cu cartofi și morcovi", en: "Baked chicken with potato and carrot" },
+      { es: "Arroz con atún y ensalada", ro: "Orez cu ton și salată", en: "Rice with tuna and salad" }
+    ],
+    [ // Miércoles
+      { es: "Bol de yogur con avena y manzana", ro: "Bol de iaurt cu ovăz și măr", en: "Yogurt bowl with oats and apple" },
+      { es: "Plátano con almendras", ro: "Banană cu migdale", en: "Banana with almonds" },
+      { es: "Pavo a la plancha con arroz y brócoli", ro: "Curcan la grătar cu orez și broccoli", en: "Grilled turkey with rice and broccoli" },
+      { es: "Pescado blanco al horno con patata y ensalada", ro: "Pește alb la cuptor cu cartofi și salată", en: "Baked white fish with potato and salad" }
+    ],
+    [ // Jueves
+      { es: "Gachas de avena con leche y fresas", ro: "Terci de ovăz cu lapte și căpșuni", en: "Oat porridge with milk and strawberries" },
+      { es: "Queso fresco batido con naranja", ro: "Brânză de vaci cu portocală", en: "Cottage cheese with orange" },
+      { es: "Lentejas guisadas con verduras", ro: "Linte gătită cu legume", en: "Stewed lentils with vegetables" },
+      { es: "Huevos con espinacas, tomate y pan integral", ro: "Ouă cu spanac, roșii și pâine integrală", en: "Eggs with spinach, tomato and wholegrain bread" }
+    ],
+    [ // Viernes
+      { es: "Tostada integral con aguacate y huevo", ro: "Pâine integrală prăjită cu avocado și ou", en: "Wholegrain toast with avocado and egg" },
+      { es: "Yogur con fresas", ro: "Iaurt cu căpșuni", en: "Yogurt with strawberries" },
+      { es: "Pasta integral con atún y tomate", ro: "Paste integrale cu ton și roșii", en: "Wholewheat pasta with tuna and tomato" },
+      { es: "Pollo salteado con calabacín y pimiento", ro: "Pui sotat cu dovlecel și ardei gras", en: "Stir-fried chicken with zucchini and pepper" }
+    ],
+    [ // Sábado
+      { es: "Bol de yogur con avena, plátano y almendras", ro: "Bol de iaurt cu ovăz, banană și migdale", en: "Yogurt bowl with oats, banana and almonds" },
+      { es: "Manzana", ro: "Măr", en: "Apple" },
+      { es: "Salmón al horno con patata y brócoli", ro: "Somon la cuptor cu cartofi și broccoli", en: "Baked salmon with potato and broccoli" },
+      { es: "Ensalada de garbanzos con pepino y tomate", ro: "Salată de năut cu castraveți și roșii", en: "Chickpea salad with cucumber and tomato" }
+    ],
+    [ // Domingo
+      { es: "Huevos revueltos con pimiento y pan integral", ro: "Ouă jumări cu ardei gras și pâine integrală", en: "Scrambled eggs with pepper and wholegrain bread" },
+      { es: "Queso fresco batido con fresas", ro: "Brânză de vaci cu căpșuni", en: "Cottage cheese with strawberries" },
+      { es: "Pasta integral con pavo y espinacas", ro: "Paste integrale cu curcan și spanac", en: "Wholewheat pasta with turkey and spinach" },
+      { es: "Pescado blanco con arroz y calabacín", ro: "Pește alb cu orez și dovlecel", en: "White fish with rice and zucchini" }
+    ]
+  ];
+
+  root.SS_DATA = { FOODS, WEEK, DISHES };
   if (typeof module !== "undefined") module.exports = root.SS_DATA;
 })(typeof globalThis !== "undefined" ? globalThis : this);

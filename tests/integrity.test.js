@@ -52,6 +52,20 @@ test("los alimentos tienen nombre en los 3 idiomas y el menú es completo", () =
   });
 });
 
+test("cada comida tiene plato con nombre en los 3 idiomas y su desglose suma el total del menú", () => {
+  assert.strictEqual(C.DISHES.length, 7);
+  C.DISHES.forEach((day, d) => {
+    assert.strictEqual(day.length, 4, "día " + d);
+    day.forEach((dish, m) => ["es", "ro", "en"].forEach((l) => assert.ok(dish[l] && dish[l].trim(), `plato ${d}/${m} sin nombre ${l}`)));
+  });
+  C.buildWeek(1600).forEach((day) => {
+    const porPlato = day.map((meal) => C.sumMeal(meal).kcal);
+    const desglose = day.flatMap((meal) => meal.map(([id, q]) => C.itemNutrition(id, q).kcal));
+    assert.ok(Math.abs(porPlato.reduce((a, b) => a + b, 0) - C.sumDay(day).kcal) < 1e-9);
+    assert.ok(Math.abs(desglose.reduce((a, b) => a + b, 0) - C.sumDay(day).kcal) < 1e-9);
+  });
+});
+
 test("la configuración de planes y pagos es válida", () => {
   assert.match(CFG.appUrl, /^https:\/\/.+\/$/);
   for (const [id, p] of Object.entries(CFG.plans)) {

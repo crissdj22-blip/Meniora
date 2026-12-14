@@ -117,6 +117,7 @@
   }
 
   function foodName(id) { return C.FOODS[id].name[state.lang] || C.FOODS[id].name.es; }
+  function dishName(day, meal) { const d = C.DISHES[day][meal]; return d[state.lang] || d.es; }
   function qtyLabel(id, q) {
     return C.FOODS[id].unit ? q + " " + t("unitPiece") : nf(q) + " g";
   }
@@ -197,7 +198,8 @@
       div.innerHTML =
         '<div class="meal-head"><label class="check"><input type="checkbox"' + (eaten[i] ? " checked" : "") + "> " +
         esc(t("meals")[i]) + '</label><span class="kcal">' + nf(s.kcal) + " kcal</span></div>" +
-        "<ul>" + meal.map(([id, q]) => "<li><span>" + esc(foodName(id)) + '</span><span class="q">' + qtyLabel(id, q) + "</span></li>").join("") + "</ul>";
+        '<p class="dish">' + esc(dishName(di, i)) + "</p>" +
+        "<ul>" + meal.map(([id, q]) => "<li><span>" + esc(foodName(id)) + '</span><span class="q">' + qtyLabel(id, q) + " · " + nf(C.itemNutrition(id, q).kcal) + " kcal</span></li>").join("") + "</ul>";
       div.querySelector("input").addEventListener("change", (e) => {
         const arr = (state.eaten[key] || [false, false, false, false]).slice();
         arr[i] = e.target.checked;
@@ -280,7 +282,8 @@
     let html = '<div class="card"><h2>' + esc(t("days")[selectedDay]) + "</h2>";
     day.forEach((meal, i) => {
       const s = C.sumMeal(meal);
-      html += '<div class="meal"><div class="meal-head"><h3>' + esc(t("meals")[i]) + '</h3><span class="kcal">' + nf(s.kcal) + " kcal</span></div><ul>" +
+      html += '<div class="meal"><div class="meal-head"><h3>' + esc(t("meals")[i]) + '</h3><span class="kcal">' + nf(s.kcal) + " kcal</span></div>" +
+        '<p class="dish">' + esc(dishName(selectedDay, i)) + "</p><ul>" +
         meal.map(([id, q]) => {
           const n = C.itemNutrition(id, q);
           return "<li><span>" + esc(foodName(id)) + '</span><span class="q">' + qtyLabel(id, q) + " · " + nf(n.kcal) + " kcal</span></li>";

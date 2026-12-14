@@ -1,7 +1,7 @@
 /* Meniora — lógica de cálculo (sin dependencias del navegador). */
 (function (root) {
   const DATA = root.SS_DATA || (typeof require !== "undefined" ? require("./data.js") : null);
-  const { FOODS, WEEK } = DATA;
+  const { FOODS, WEEK, DISHES } = DATA;
 
   const KCAL_PER_KG = 7700;      // energía aproximada de 1 kg de grasa corporal
   const DEFAULT_DEFICIT = 500;   // ≈ 0,45 kg/semana
@@ -165,7 +165,7 @@
   }
 
   const API = {
-    FOODS, WEEK, validateProfile, bmi, bmiCategory, bmr, computePlan,
+    FOODS, WEEK, DISHES, validateProfile, bmi, bmiCategory, bmr, computePlan,
     itemNutrition, sumMeal, sumDay, scaleDay, buildWeek, shoppingList
   };
   root.SS_CALC = API;
