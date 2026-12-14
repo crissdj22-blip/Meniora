@@ -2,16 +2,17 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meniora — Términos y privacidad</title>
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="stylesheet" href="css/styles.css">
-<style> body { padding-bottom: 30px; } section[lang] { display: none; } section.on { display: block; } </style>
 </head>
-<body>
+<body class="legal-page">
 <header class="topbar">
   <div class="brand"><img src="icons/icon-192.png" alt="" class="brand-logo"> Meniora</div>
-  <select id="lang" style="width:auto;margin:0">
+  <select id="lang" class="lang-inline">
     <option value="es">Español</option><option value="ro">Română</option><option value="en">English</option>
   </select>
 </header>
@@ -34,9 +35,10 @@
   <div class="card">
     <h2>Privacidad</h2>
     <ul>
-      <li>La app <strong>no tiene cuentas ni servidor</strong>: tu perfil, peso y registros se guardan solo en tu dispositivo (almacenamiento local del navegador).</li>
+      <li>La app <strong>no tiene cuentas</strong>: tu perfil, peso y registros de salud se guardan solo en tu dispositivo (almacenamiento local del navegador) y no se envían a ningún servidor.</li>
+      <li>Para funcionar intervienen estos proveedores, solo con los datos imprescindibles: <strong>GitHub Pages</strong> aloja la app (registra tu dirección IP al cargarla), <strong>Stripe</strong> procesa el pago (correo, tarjeta e IP; Meniora no ve tu tarjeta) y <strong>Cloudflare</strong> comprueba tu compra para activar el plan (identificador de la compra e IP). Ninguno recibe tus datos de salud.</li>
       <li>No usamos cookies de seguimiento, publicidad ni analítica.</li>
-      <li>Puedes exportar o borrar todos tus datos en Perfil → Ajustes.</li>
+      <li>Puedes exportar o borrar todos tus datos en Perfil → Ajustes. Ojo: el archivo exportado incluye tu código de activación; guárdalo como una contraseña y no lo compartas.</li>
       <li>Si escribes al vendedor por correo, tu dirección se usa solo para enviarte tu código y atenderte.</li>
     </ul>
   </div>
@@ -63,9 +65,10 @@
   <div class="card">
     <h2>Confidențialitate</h2>
     <ul>
-      <li>Aplicația <strong>nu are conturi și nici server</strong>: profilul, greutatea și înregistrările rămân doar pe dispozitivul tău.</li>
+      <li>Aplicația <strong>nu are conturi</strong>: profilul, greutatea și înregistrările de sănătate rămân doar pe dispozitivul tău și nu sunt trimise niciunui server.</li>
+      <li>Pentru funcționare intervin acești furnizori, doar cu datele strict necesare: <strong>GitHub Pages</strong> găzduiește aplicația (înregistrează adresa ta IP la încărcare), <strong>Stripe</strong> procesează plata (e-mail, card și IP; Meniora nu îți vede cardul), iar <strong>Cloudflare</strong> verifică achiziția pentru activarea planului (identificatorul achiziției și IP). Niciunul nu primește datele tale de sănătate.</li>
       <li>Nu folosim cookie-uri de urmărire, publicitate sau analiză.</li>
-      <li>Poți exporta sau șterge toate datele din Profil → Setări.</li>
+      <li>Poți exporta sau șterge toate datele din Profil → Setări. Atenție: fișierul exportat include codul tău de activare; păstrează-l ca pe o parolă și nu îl distribui.</li>
       <li>Dacă scrii vânzătorului pe e-mail, adresa ta este folosită doar pentru a-ți trimite codul și a-ți răspunde.</li>
     </ul>
   </div>
@@ -92,9 +95,10 @@
   <div class="card">
     <h2>Privacy</h2>
     <ul>
-      <li>The app has <strong>no accounts and no server</strong>: your profile, weight and logs stay only on your device.</li>
+      <li>The app has <strong>no accounts</strong>: your profile, weight and health logs stay only on your device and are never sent to any server.</li>
+      <li>These providers are involved in running the service, with only the essential data: <strong>GitHub Pages</strong> hosts the app (it logs your IP address when it loads), <strong>Stripe</strong> processes payment (email, card and IP; Meniora never sees your card) and <strong>Cloudflare</strong> checks your purchase to activate your plan (purchase ID and IP). None of them receives your health data.</li>
       <li>No tracking cookies, advertising or analytics.</li>
-      <li>You can export or delete all your data in Profile → Settings.</li>
+      <li>You can export or delete all your data in Profile → Settings. Note: the exported file includes your activation code; keep it like a password and don't share it.</li>
       <li>If you email the seller, your address is used only to send your code and support you.</li>
     </ul>
   </div>
@@ -108,22 +112,6 @@
 <p class="center"><a href="index.html">← Meniora</a></p>
 </main>
 <script src="js/config.js"></script>
-<script>
-(function () {
-  let lang = "es";
-  try { lang = (JSON.parse(localStorage.getItem("slimsmart.v1")) || {}).lang || (navigator.language || "es").slice(0, 2); } catch (e) {}
-  if (!["es", "ro", "en"].includes(lang)) lang = "es";
-  const sel = document.getElementById("lang");
-  const apply = (l) => {
-    document.documentElement.lang = l;
-    document.querySelectorAll("section[lang]").forEach((s) => s.classList.toggle("on", s.lang === l));
-    sel.value = l;
-  };
-  sel.addEventListener("change", () => apply(sel.value));
-  apply(lang);
-  const c = window.SS_CONFIG;
-  document.getElementById("seller").textContent = c.sellerName + (c.contactEmail ? " · " + c.contactEmail : "");
-})();
-</script>
+<script src="js/legal.js"></script>
 </body>
 </html>

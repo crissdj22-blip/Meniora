@@ -266,3 +266,12 @@ dialog::backdrop { background: #0006; }
 .hero-logo { width: 110px; height: 110px; border-radius: 26px; box-shadow: 0 8px 24px #0002; }
 .crash { border: 2px solid var(--danger); }
 .ppbox { margin-top: 18px; min-height: 50px; }
+
+/* Páginas legal y panel del propietario (antes estilos inline; fuera por la CSP) */
+.legal-page, .admin-page { padding-bottom: 30px; }
+.legal-page section[lang] { display: none; }
+.legal-page section.on { display: block; }
+.lang-inline { width: auto; margin: 0; }
+.admin-page textarea { width: 100%; min-height: 90px; padding: 10px; border-radius: 10px; border: 1px solid #cfd3cc; font: 14px/1.4 ui-monospace, monospace; margin-top: 6px; }
+.admin-page .ok { color: var(--green-700); font-weight: 700; }
+.admin-page code { word-break: break-all; }

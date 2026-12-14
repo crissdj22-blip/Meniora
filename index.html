@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://meniora-pagos.meniora-app.workers.dev; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Meniora</title>
 <meta name="description" content="Meniora: calculadora de calorías, menú semanal personalizado, lista de la compra y seguimiento de peso. Funciona sin conexión.">
@@ -26,7 +28,7 @@
   <div class="card crash" id="crash" hidden role="alert">
     <strong>⚠️ Algo ha fallado · Ceva nu a funcționat · Something went wrong</strong>
     <p class="small">Tus datos están a salvo · Datele tale sunt în siguranță · Your data is safe</p>
-    <button class="btn" type="button" onclick="location.reload()">↻ Recargar · Reîncarcă · Reload</button>
+    <button class="btn" type="button" id="reloadBtn">↻ Recargar · Reîncarcă · Reload</button>
   </div>
 
   <div class="banner" id="planBanner" hidden>

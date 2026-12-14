@@ -39,3 +39,22 @@ test("la clave pública de config.js es válida", async () => {
   const code = await L.issue(privateJwk, "month", 30);
   assert.strictEqual((await L.verify(C.licensePublicKey, code)).reason, "signature");
 });
+
+test("rechaza fechas de caducidad imposibles o absurdas aunque la firma sea válida", async () => {
+  const { privateJwk, publicJwk } = await L.generateKeyPair();
+  for (const e of ["2026-13-45", "2026-02-30", "2027-02-29", "9999-12-31", "2101-01-01", "1999-12-31", "2026-1-1", "ayer"]) {
+    const code = await L.sign(privateJwk, { p: "year", e, i: "x" });
+    assert.strictEqual((await L.verify(publicJwk, code, ["year"])).ok, false, e);
+    assert.strictEqual(L.isValidExpiry(e), false, e);
+  }
+  for (const e of ["2028-02-29", "2026-12-31", "2100-12-31"]) {
+    const code = await L.sign(privateJwk, { p: "year", e, i: "x" });
+    assert.strictEqual((await L.verify(publicJwk, code, ["year"])).ok, true, e);
+    assert.strictEqual(L.isValidExpiry(e), true, e);
+  }
+  // Payload sin id o con id no textual: rechazado.
+  for (const payload of [{ p: "year", e: "2027-01-01" }, { p: "year", e: "2027-01-01", i: 7 }, { p: "year", e: "2027-01-01", i: "" }]) {
+    const code = await L.sign(privateJwk, payload);
+    assert.strictEqual((await L.verify(publicJwk, code, ["year"])).ok, false, JSON.stringify(payload));
+  }
+});

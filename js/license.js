@@ -25,6 +25,17 @@
   const enc = (s) => new TextEncoder().encode(s);
   const dec = (b) => new TextDecoder().decode(b);
 
+  /** Fecha de caducidad estricta: AAAA-MM-DD real de calendario y año razonable. */
+  function isValidExpiry(s) {
+    if (typeof s !== "string") return false;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return false;
+    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+  }
+
   function isoDate(d) {
     const p = (n) => String(n).padStart(2, "0");
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
@@ -93,7 +104,9 @@
       const good = await subtle().verify(SIGN, key, unb64url(parts[2]), enc(parts[0] + "." + parts[1]));
       if (!good) return { ok: false, reason: "signature" };
       const payload = JSON.parse(dec(unb64url(parts[1])));
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.e)) return { ok: false, reason: "format" };
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { ok: false, reason: "format" };
+      if (!isValidExpiry(payload.e)) return { ok: false, reason: "format" };
+      if (typeof payload.i !== "string" || !payload.i || payload.i.length > 128) return { ok: false, reason: "format" };
       if (validPlans && !validPlans.includes(payload.p)) return { ok: false, reason: "plan" };
       return { ok: true, plan: payload.p, expires: payload.e, id: payload.i, code: clean };
     } catch (e) {
@@ -101,7 +114,7 @@
     }
   }
 
-  const API = { generateKeyPair, sign, issue, verify, expiryFor, daysLeft, endOf, isoDate };
+  const API = { generateKeyPair, sign, issue, verify, expiryFor, daysLeft, endOf, isoDate, isValidExpiry };
   root.SS_LICENSE = API;
   if (typeof module !== "undefined") module.exports = API;
 })(typeof globalThis !== "undefined" ? globalThis : this);

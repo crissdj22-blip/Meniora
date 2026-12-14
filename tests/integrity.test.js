@@ -127,3 +127,39 @@ test("la configuración del pago automático es coherente", () => {
     assert.ok(Object.values(CFG.paymentLinks).every(Boolean), "el pago automático necesita los enlaces de pago de los 3 planes");
   }
 });
+
+test("CSP y referrer en las 3 páginas, sin scripts ni estilos inline que la rompan", () => {
+  for (const page of ["index.html", "legal.html", "admin.html"]) {
+    const html = read(page);
+    const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
+    assert.ok(csp, page + " sin CSP");
+    assert.ok(csp[1].includes("script-src 'self'"), page + ": script-src debe ser 'self'");
+    assert.ok(!csp[1].includes("script-src 'self' 'unsafe-inline'"), page + ": scripts inline no permitidos");
+    assert.ok(csp[1].includes("object-src 'none'"), page + " sin object-src 'none'");
+    assert.ok(html.includes('<meta name="referrer" content="no-referrer">'), page + " sin referrer");
+    assert.ok(!/<script>(?![^<]*src=)/.test(html.replace(/<script src="[^"]+"><\/script>/g, "")), page + " con script inline");
+    assert.ok(!/\son\w+="/.test(html), page + " con manejador inline (onclick…)");
+  }
+  // La CSP de la app permite justo el Worker configurado, ni más ni menos.
+  const index = read("index.html");
+  if (CFG.checkout.licenseApi) {
+    assert.ok(index.includes("connect-src 'self' " + CFG.checkout.licenseApi), "connect-src no coincide con licenseApi");
+  }
+  assert.ok(index.includes("img-src 'self' data:"), "las fotos data: deben cargar");
+});
+
+test("el service worker solo cachea respuestas correctas", () => {
+  const sw = read("sw.js");
+  assert.ok(/if \(res\.ok\)/.test(sw), "sw.js debe comprobar res.ok antes de cachear");
+  assert.ok(sw.includes('"./js/legal.js"'), "legal.js debe estar sin conexión");
+});
+
+test("Premium exige firma verificada en memoria, no solo la fecha guardada", () => {
+  const app = read("js/app.js");
+  assert.ok(app.includes("let licenseVerified = false;"), "falta la bandera en memoria");
+  assert.ok(/function isPremium\(\) \{\s*return !!\(licenseVerified/.test(app), "isPremium debe exigir licenseVerified");
+  assert.ok(app.includes("verifyStoredLicense()"), "debe re-verificar al cargar");
+  assert.ok(app.includes("await verifiedLicense(clean.license)"), "debe verificar la licencia importada");
+  // sanitize descarta licencias sin código firmado.
+  assert.ok(/typeof l\.code === "string"/.test(app), "sanitize debe exigir el código");
+});

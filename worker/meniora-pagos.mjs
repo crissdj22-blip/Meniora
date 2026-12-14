@@ -58,12 +58,43 @@ export async function signLicense(privateJwk, payload) {
   return "SS1." + body + "." + b64url(sig);
 }
 
-/** Qué plan es un precio de Stripe: por su clave de búsqueda o por su importe exacto en euros. */
+const cents = (plan) => Math.round(PLANS[plan].price * 100);
+
+/**
+ * Qué plan es un precio de Stripe. Criterio (documentado en AUTOMATIZAR-PAGOS.md):
+ *  - La moneda del precio debe ser EUR, siempre.
+ *  - Si el precio tiene lookup_key, debe ser uno conocido de Meniora Y su
+ *    unit_amount debe ser exactamente el precio de ese plan. Un lookup_key
+ *    desconocido (otro producto) o con importe distinto se rechaza.
+ *  - Sin lookup_key, solo vale el importe exacto de un plan en EUR; además la
+ *    sesión debe haber cobrado exactamente ese importe (amount_total), así que
+ *    cupones/descuentos que bajen el total nunca emiten licencia.
+ * Riesgo residual aceptado: otro producto sin lookup_key, en EUR y con el mismo
+ * importe exacto, pasaría. Para cerrarlo del todo, pon lookup_key a los precios
+ * de Meniora (meniora_month/quarter/year) y, si creas otros productos, dales
+ * siempre lookup_key propio: esos se rechazarán.
+ */
 export function planForPrice(price) {
   if (!price) return null;
-  if (price.lookup_key && LOOKUP[price.lookup_key]) return LOOKUP[price.lookup_key];
   if (String(price.currency || "").toUpperCase() !== CURRENCY) return null;
-  return Object.keys(PLANS).find((id) => Math.round(PLANS[id].price * 100) === price.unit_amount) || null;
+  if (price.lookup_key) {
+    const plan = LOOKUP[price.lookup_key];
+    if (!plan) return null;
+    return price.unit_amount === cents(plan) ? plan : null;
+  }
+  return Object.keys(PLANS).find((id) => cents(id) === price.unit_amount) || null;
+}
+
+/** Registra el fallo de Stripe para diagnóstico: solo status y código/tipo del
+ *  error. Nunca la clave, nunca el sessionId completo, nunca datos del cliente. */
+async function logStripeError(res) {
+  let code = "", type = "";
+  try {
+    const data = await res.clone().json();
+    if (data && data.error) { code = String(data.error.code || ""); type = String(data.error.type || ""); }
+  } catch (e) { /* cuerpo no JSON: se registra solo el status */ }
+  console.error("meniora-pagos: Stripe respondió " + res.status +
+    (code ? " code=" + code : "") + (type ? " type=" + type : ""));
 }
 
 /** Lógica principal: identificador de compra de Stripe → código de activación. */
@@ -73,10 +104,23 @@ export async function licenseForSession(sessionId, env, fetchFn = fetch) {
 
   const url = STRIPE_API + "/v1/checkout/sessions/" + sessionId +
     "?expand[]=line_items&expand[]=payment_intent.latest_charge";
-  const res = await fetchFn(url, { headers: { Authorization: "Bearer " + env.STRIPE_SECRET_KEY } });
-  if (res.status === 404) return { status: 404, body: { error: "not_found" } };
-  if (!res.ok) return { status: 502, body: { error: "stripe_error" } };
-  const s = await res.json();
+  let res;
+  try {
+    res = await fetchFn(url, { headers: { Authorization: "Bearer " + env.STRIPE_SECRET_KEY } });
+  } catch (e) {
+    console.error("meniora-pagos: no se pudo contactar con Stripe (" + (e && e.name ? e.name : "error") + ")");
+    return { status: 502, body: { error: "stripe_error" } };
+  }
+  if (!res.ok) {
+    await logStripeError(res);
+    if (res.status === 404) return { status: 404, body: { error: "not_found" } };
+    return { status: 502, body: { error: "stripe_error" } };
+  }
+  const s = await res.json().catch(() => null);
+  if (!s || typeof s !== "object") {
+    console.error("meniora-pagos: respuesta de Stripe no válida (status " + res.status + ")");
+    return { status: 502, body: { error: "stripe_error" } };
+  }
 
   if (s.mode !== "payment" || s.status !== "complete" || s.payment_status !== "paid") {
     return { status: 402, body: { error: "not_completed" } };
@@ -88,6 +132,14 @@ export async function licenseForSession(sessionId, env, fetchFn = fetch) {
   const items = (s.line_items && s.line_items.data) || [];
   const plan = items.length === 1 && items[0].quantity === 1 ? planForPrice(items[0].price) : null;
   if (!plan) return { status: 402, body: { error: "wrong_amount" } };
+  // Importe REALMENTE cobrado: moneda EUR y total exacto del plan en céntimos.
+  // Un cupón del 100 %, un descuento o un total distinto nunca emiten licencia.
+  if (String(s.currency || "").toUpperCase() !== CURRENCY || s.amount_total !== cents(plan)) {
+    return { status: 402, body: { error: "wrong_amount" } };
+  }
+  if (typeof s.created !== "number" || !Number.isFinite(s.created)) {
+    return { status: 402, body: { error: "wrong_amount" } };
+  }
 
   const expires = expiryFrom(s.created * 1000, PLANS[plan].days);
   const priv = typeof env.LICENSE_PRIVATE_JWK === "string" ? JSON.parse(env.LICENSE_PRIVATE_JWK) : env.LICENSE_PRIVATE_JWK;

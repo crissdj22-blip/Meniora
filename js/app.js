@@ -51,7 +51,12 @@
     if (Array.isArray(raw.weights)) d.weights = raw.weights.filter((w) =>
       isObj(w) && DATE_RE.test(w.date) && Number.isFinite(w.kg) && w.kg >= 30 && w.kg <= 350);
     if (isObj(raw.shop)) Object.keys(raw.shop).forEach((k) => { if (C.FOODS[k]) d.shop[k] = true; });
-    const lic = (l) => (isObj(l) && typeof l.plan === "string" && DATE_RE.test(l.expires) && typeof l.id === "string") ? l : null;
+    // Una licencia solo se conserva si trae su código firmado: sin código no hay
+    // nada que verificar y no debe dar Premium (p. ej. localStorage editado a mano).
+    // La firma se re-verifica en memoria al cargar/importar (verifyStoredLicense).
+    const lic = (l) => (isObj(l) && PLAN_IDS.includes(l.plan) && DATE_RE.test(l.expires) &&
+      typeof l.id === "string" && l.id && typeof l.code === "string" && l.code.length <= 4096)
+      ? { plan: l.plan, expires: l.expires, id: l.id, code: l.code } : null;
     d.license = lic(raw.license);
     d.lastLicense = lic(raw.lastLicense);
     if (isObj(raw.notices)) d.notices = raw.notices;
@@ -469,8 +474,41 @@
   // ---------- Planes (pago único, sin renovación) ----------
   const FREE_DAYS = 3;
 
+  // Premium solo si la firma del código guardado se ha verificado EN MEMORIA en
+  // esta sesión. Ninguna bandera persistida vale: editar localStorage con una
+  // caducidad futura (2099…) sin un código firmado válido no da Premium.
+  let licenseVerified = false;
+
   function isPremium() {
-    return !!(state.license && LIC.daysLeft(state.license.expires) > 0);
+    return !!(licenseVerified && state.license && LIC.daysLeft(state.license.expires) > 0);
+  }
+
+  /** Verifica el código de una licencia guardada/importada. Devuelve la licencia
+   *  normalizada con los datos FIRMADOS (plan/caducidad/id del payload), o null. */
+  async function verifiedLicense(lic) {
+    if (!lic || typeof lic.code !== "string") return null;
+    const res = await LIC.verify(CFG.licensePublicKey, lic.code, PLAN_IDS);
+    if (!res.ok) return null;
+    return { plan: res.plan, expires: res.expires, id: res.id, code: res.code };
+  }
+
+  /** Al cargar: re-verifica la firma de la licencia guardada. Si falta el código
+   *  o la firma falla, se trata como sin plan (el resto de datos no se toca). */
+  async function verifyStoredLicense() {
+    const lic = state.license;
+    if (!lic) { licenseVerified = false; return false; }
+    const codeAtStart = lic.code;
+    const ok = await verifiedLicense(lic);
+    if (!state.license || state.license.code !== codeAtStart) return licenseVerified; // se activó otro código mientras tanto
+    if (ok) {
+      state.license = ok; // manda lo firmado, no lo que hubiera editado en el almacenamiento
+      licenseVerified = true;
+    } else {
+      state.license = null;
+      licenseVerified = false;
+    }
+    save();
+    return licenseVerified;
   }
 
   function fmtDate(iso) {
@@ -506,7 +544,7 @@
    */
   function checkPlan() {
     const lic = state.license;
-    if (!lic) return;
+    if (!lic || !licenseVerified) return; // aún sin verificar la firma: ni avisos ni caducidad
     const left = LIC.daysLeft(lic.expires);
     if (left <= 0) {
       state.lastLicense = lic;
@@ -532,7 +570,7 @@
   }
 
   function renderBanner() {
-    const lic = state.license;
+    const lic = licenseVerified ? state.license : null;
     const left = lic ? LIC.daysLeft(lic.expires) : 0;
     const show_ = lic && left > 0 && left <= Math.max.apply(null, CFG.warnDays) && currentView !== "welcome" && currentView !== "plans";
     $("planBanner").hidden = !show_;
@@ -648,6 +686,9 @@
       toast(m);
       return false;
     }
+    // Si había una licencia guardada aún sin verificar (recién abierta la app),
+    // verifícala antes de comparar caducidades para no pisar un plan más largo.
+    if (state.license && !licenseVerified) await verifyStoredLicense();
     if (LIC.daysLeft(res.expires) <= 0) {
       msg.textContent = fmt(t("codeExpired"), { date: fmtDate(res.expires) });
       toast(msg.textContent);
@@ -658,6 +699,7 @@
       return false;
     }
     state.license = { plan: res.plan, expires: res.expires, id: res.id, code: res.code };
+    licenseVerified = true; // firma recién verificada: Premium inmediato
     save();
     msg.textContent = "";
     $("codeInput").value = "";
@@ -704,13 +746,22 @@
 
   function importData(file) {
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const data = JSON.parse(reader.result);
         const clean = sanitize(data);
         if (!clean) throw new Error("bad");
-        // Un archivo importado nunca quita un plan pagado que siga activo en este móvil.
-        if (!clean.license && state.license) clean.license = state.license;
+        // La licencia importada solo vale si su firma verifica; si no, se importa
+        // todo lo demás y se conserva el plan pagado que ya hubiera en este móvil.
+        const imported = await verifiedLicense(clean.license);
+        if (imported) {
+          clean.license = imported;
+          licenseVerified = true;
+        } else {
+          const current = licenseVerified ? state.license : await verifiedLicense(state.license);
+          clean.license = current || null;
+          licenseVerified = !!current;
+        }
         state = clean;
         save();
         recompute();
@@ -734,6 +785,8 @@
   }
 
   function bind() {
+    const reloadBtn = $("reloadBtn");
+    if (reloadBtn) reloadBtn.addEventListener("click", () => location.reload());
     $("startBtn").addEventListener("click", () => show(state.profile ? "today" : "profile"));
     document.querySelectorAll(".langSelect").forEach((s) => s.addEventListener("change", (e) => setLang(e.target.value)));
     document.querySelectorAll(".tabbar button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
@@ -882,6 +935,13 @@
   } else if (state.profile) show(VIEWS.includes(hash) && hash !== "welcome" ? hash : "today");
   else show("welcome");
   checkPlan();
+  // Re-verifica la firma del código guardado: hasta que termina, Premium está
+  // apagado; al terminar se repinta la vista y se comprueba la caducidad.
+  verifyStoredLicense().then(() => {
+    renderBanner();
+    if (currentView !== "welcome") render(currentView);
+    checkPlan();
+  }).catch(() => { licenseVerified = false; });
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

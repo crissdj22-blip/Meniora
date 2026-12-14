@@ -1,5 +1,5 @@
 /* Meniora — service worker: funciona sin conexión. */
-const CACHE = "meniora-v2.6.0";
+const CACHE = "meniora-v2.7.0";
 const ASSETS = [
   "./",
   "./index.html",
@@ -12,6 +12,7 @@ const ASSETS = [
   "./js/calc.js",
   "./js/i18n.js",
   "./js/platos-img.js",
+  "./js/legal.js",
   "./js/app.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
@@ -38,8 +39,12 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        // Solo se guarda en caché una respuesta correcta: un 404/500 transitorio
+        // no debe quedar fijado para el modo sin conexión.
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
         return res;
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("./index.html")))

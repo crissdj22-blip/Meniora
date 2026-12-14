@@ -84,9 +84,14 @@ Premium activado. Después devuélvete el dinero en Stripe (**Pagos → el pago 
 
 - La compra existe en **tu** cuenta de Stripe, está **completa y pagada**.
 - No se ha **devuelto** ni tiene una **disputa** abierta.
-- Es exactamente **un** producto de un plan: por la clave de búsqueda del precio
-  (`meniora_month`, `meniora_quarter`, `meniora_year`) o por su importe en euros
-  (2,99 / 6,99 / 19,99).
+- Es exactamente **un** producto de un plan, en **euros**: por la clave de búsqueda
+  del precio (`meniora_month`, `meniora_quarter`, `meniora_year`, con su importe
+  exacto) o por su importe exacto en euros (2,99 / 6,99 / 19,99). Un precio con
+  clave de búsqueda desconocida (otro producto) se rechaza.
+- El **importe realmente cobrado** (`amount_total`) es exactamente el precio del
+  plan en céntimos y la moneda de la sesión es EUR: un cupón del 100 %, un
+  descuento o un total distinto **no** activan ningún plan. Si algún día quieres
+  ofrecer cupones, hay que cambiar esta comprobación a propósito.
 - La fecha final se calcula desde el día del pago, así que pedir el código otra vez
   da siempre el mismo resultado (no se puede alargar el plan).
 
@@ -100,3 +105,46 @@ Premium activado. Después devuélvete el dinero en Stripe (**Pagos → el pago 
   le envías un código desde `admin.html` (con la misma fecha final).
 - **Desactivar la automatización:** deja `licenseApi: ""` en `js/config.js`. Si los
   enlaces siguen redirigiendo a Meniora, la app muestra "Recibirás tu código por correo".
+
+## Diagnóstico: el servidor responde 502 (`stripe_error`)
+
+Si al reclamar una compra (incluso una inventada) el Worker responde
+`{"error":"stripe_error"}` con código 502 en lugar de 404 `not_found`, Stripe
+está rechazando la llamada del servidor: lo más probable es que la clave
+restringida carezca de un permiso, sea de modo prueba en vez de real, esté
+revocada o tenga restricción por IP. **Mientras tanto, un cliente real que
+pague tampoco podrá activar** y caerá al envío manual del código.
+
+1. En Stripe: **Desarrolladores → Registros** y busca la última llamada del
+   Worker (`GET /v1/checkout/sessions/cs_…`). El registro dice el motivo exacto
+   (p. ej. permiso denegado sobre Charges por el `expand`).
+2. En **Desarrolladores → Claves de API**, edita la clave restringida
+   `meniora-pagos` y confirma **Lectura** en: **Checkout Sessions**,
+   **PaymentIntents**, **Charges**, **Products** y **Prices** (todo lo demás en
+   Ninguno). Confirma que es una clave `rk_live_…` (modo real) y sin
+   restricción por IP que bloquee a Cloudflare.
+3. En Cloudflare, el Worker ahora registra en consola el estado y el
+   `error.code`/`error.type` de Stripe cuando algo falla (nunca la clave ni el
+   identificador completo): míralo en **Workers → meniora-pagos → Registros**
+   tras un intento.
+4. Haz una **compra de prueba real** del plan de 2,99 €, comprueba que vuelve a
+   Meniora con Premium activado y después reembólsala en Stripe
+   (**Pagos → el pago → Reembolsar**).
+
+## Recomendado: límite de ritmo y reclamos
+
+- **Rate-limiting en Cloudflare** para `POST /license`: en el panel de
+  Cloudflare, **Seguridad → WAF → Reglas de límite de ritmo**, limita esa ruta
+  a unas **10 peticiones por minuto e IP**. Sin límite, cualquiera puede usar
+  el Worker como oráculo contra Stripe y consumir cuota (adivinar un
+  `cs_live_…` válido sigue siendo inviable).
+- **Reclamos limitados** (mejora futura, no incluida): hoy quien tenga el
+  identificador de una compra puede pedir su código sin límite ni ventana
+  temporal, y un reembolso posterior a la activación no revoca el Premium ya
+  concedido. La corrección pragmática es registrar reclamos en Cloudflare KV
+  (hash de la sesión → fecha y contador), limitar a p. ej. 5 reclamos y a 30
+  días desde la compra.
+- **Claves de búsqueda en los precios**: pon `meniora_month`,
+  `meniora_quarter` y `meniora_year` como *lookup key* de cada precio en
+  Stripe, y da siempre una clave propia a cualquier otro producto que crees:
+  así ningún otro producto podrá activar un plan aunque cueste lo mismo.
