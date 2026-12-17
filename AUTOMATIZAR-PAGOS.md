@@ -44,7 +44,7 @@ Esta clave solo puede *leer* compras: no puede cobrar, devolver ni mover dinero.
    |---|---|---|
    | `STRIPE_SECRET_KEY` | **Secreto** | la clave `rk_live_…` del paso 1 |
    | `LICENSE_PRIVATE_JWK` | **Secreto** | todo el contenido de tu archivo `slimsmart-clave-privada.json` |
-   | `ALLOWED_ORIGIN` | Texto | `https://crissdj22-blip.github.io` |
+   | `ALLOWED_ORIGIN` | Texto | `https://meniora.es,https://crissdj22-blip.github.io` |
 
 5. Abre la dirección del Worker (algo como `https://meniora-pagos.TU-USUARIO.workers.dev`).
    Debe mostrar `"configured": true`.
@@ -69,7 +69,7 @@ En cada uno de los **3 enlaces de pago** (Enlaces de pago → el enlace → **Ed
 2. Pega exactamente (incluido `{CHECKOUT_SESSION_ID}`, Stripe lo sustituye solo):
 
    ```
-   https://crissdj22-blip.github.io/Meniora/?paid={CHECKOUT_SESSION_ID}
+   https://meniora.es/?paid={CHECKOUT_SESSION_ID}
    ```
 3. **Guardar**.
 

@@ -15,7 +15,7 @@
  *   STRIPE_SECRET_KEY    (secreto) clave restringida de Stripe (rk_live_…) de solo
  *                                  lectura: Checkout Sessions, PaymentIntents, Charges
  *   LICENSE_PRIVATE_JWK  (secreto) contenido de slimsmart-clave-privada.json
- *   ALLOWED_ORIGIN       (texto)   https://crissdj22-blip.github.io
+ *   ALLOWED_ORIGIN       (texto)   https://meniora.es,https://crissdj22-blip.github.io
  * ===================================================================== */
 
 // Deben coincidir con js/config.js (lo comprueba una prueba automática).
