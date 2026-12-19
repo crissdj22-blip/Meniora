@@ -47,6 +47,7 @@
       locked: "Función Premium",
       lockedText: "Disponible con cualquier plan Premium (pago único, sin renovación).",
       legal: "Términos y privacidad",
+      faq: "Preguntas frecuentes",
       renewEarly: "Si compras otro plan antes de que termine el actual, se mantiene la fecha final más lejana."
     },
     ro: {
@@ -95,6 +96,7 @@
       locked: "Funcție Premium",
       lockedText: "Disponibilă cu orice plan Premium (plată unică, fără reînnoire).",
       legal: "Termeni și confidențialitate",
+      faq: "Întrebări frecvente",
       renewEarly: "Dacă cumperi alt plan înainte să se încheie cel actual, se păstrează data de final cea mai îndepărtată."
     },
     en: {
@@ -143,6 +145,7 @@
       locked: "Premium feature",
       lockedText: "Available with any Premium plan (one-time payment, no renewal).",
       legal: "Terms and privacy",
+      faq: "Frequently asked questions",
       renewEarly: "If you buy another plan before the current one ends, the later end date is kept."
     }
   };

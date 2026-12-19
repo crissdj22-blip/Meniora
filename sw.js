@@ -1,5 +1,5 @@
 /* Meniora — service worker: funciona sin conexión. */
-const CACHE = "meniora-v2.7.0";
+const CACHE = "meniora-v2.7.1";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const ASSETS = [
   "./js/license.js",
   "./js/i18n-plans.js",
   "./legal.html",
+  "./preguntas-frecuentes.html",
   "./js/calc.js",
   "./js/i18n.js",
   "./js/platos-img.js",
