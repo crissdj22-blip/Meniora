@@ -238,6 +238,9 @@ a { color: var(--green-700); }
   padding: 10px 12px; margin: 8px 0; font-size: .92rem; font-weight: 600;
 }
 .banner .chip { flex: 0 0 auto; }
+.notice { background: var(--warn-bg); color: var(--warn-ink); }
+.notice h2 { margin: 0 0 4px; font-size: 1.05rem; }
+.notice p { margin: 0 0 10px; }
 .plan { position: relative; }
 .plan.current { outline: 3px solid var(--green-500); }
 .plan .price { font-size: 1.8rem; font-weight: 800; color: var(--green-900); }

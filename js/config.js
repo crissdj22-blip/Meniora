@@ -38,7 +38,7 @@
     sellerName: "Meniora",
 
     // Días antes del final del plan en los que se avisa al usuario.
-    warnDays: [7, 3, 1],
+    warnDays: [10, 5, 1],
 
     // Clave PÚBLICA para verificar los códigos de activación (ECDSA P-256).
     // Se genera en admin.html. La clave PRIVADA nunca se sube al repositorio.

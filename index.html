@@ -37,9 +37,13 @@
     <button class="btn" type="button" id="reloadBtn">↻ Recargar · Reîncarcă · Reload</button>
   </div>
 
-  <div class="banner" id="planBanner" hidden>
-    <span id="planBannerText"></span>
-    <button class="chip" data-goto="plans" data-i18n="seePlans"></button>
+  <div class="card notice" id="planBanner" hidden>
+    <h2 id="planBannerTitle"></h2>
+    <p id="planBannerText"></p>
+    <div class="row">
+      <button class="btn small" type="button" data-goto="plans" data-i18n="noticeRenew"></button>
+      <button class="btn ghost small" type="button" id="planBannerLater" data-i18n="noticeLater"></button>
+    </div>
   </div>
 
   <!-- Bienvenida -->

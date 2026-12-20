@@ -48,6 +48,14 @@
       lockedText: "Disponible con cualquier plan Premium (pago único, sin renovación).",
       legal: "Términos y privacidad",
       faq: "Preguntas frecuentes",
+      noticeDays: "Tu Premium caduca en {days} días",
+      noticeTomorrow: "Tu Premium caduca mañana",
+      noticeToday: "Tu Premium caduca hoy",
+      noticeBody: "El {date} vuelves al plan Gratis (menú de 3 días). No hay cobro automático. Si renuevas ahora, los días se suman a los que te quedan.",
+      noticeExpiredTitle: "Tu Premium ha caducado",
+      noticeExpiredBody: "Ahora estás en el plan Gratis (menú de 3 días). Renueva cuando quieras: sin suscripción ni cobro automático.",
+      noticeRenew: "Renovar Premium",
+      noticeLater: "Ahora no",
       renewEarly: "Si compras otro plan antes de que termine el actual, se mantiene la fecha final más lejana."
     },
     ro: {
@@ -97,6 +105,14 @@
       lockedText: "Disponibilă cu orice plan Premium (plată unică, fără reînnoire).",
       legal: "Termeni și confidențialitate",
       faq: "Întrebări frecvente",
+      noticeDays: "Premiumul tău expiră în {days} zile",
+      noticeTomorrow: "Premiumul tău expiră mâine",
+      noticeToday: "Premiumul tău expiră azi",
+      noticeBody: "La {date} revii la planul Gratuit (meniu de 3 zile). Nu ți se ia niciun ban automat. Dacă reînnoiești acum, zilele se adaugă la cele rămase.",
+      noticeExpiredTitle: "Premiumul tău a expirat",
+      noticeExpiredBody: "Acum ești pe planul Gratuit (meniu de 3 zile). Reînnoiește când vrei: fără abonament și fără plată automată.",
+      noticeRenew: "Reînnoiește Premium",
+      noticeLater: "Nu acum",
       renewEarly: "Dacă cumperi alt plan înainte să se încheie cel actual, se păstrează data de final cea mai îndepărtată."
     },
     en: {
@@ -146,6 +162,14 @@
       lockedText: "Available with any Premium plan (one-time payment, no renewal).",
       legal: "Terms and privacy",
       faq: "Frequently asked questions",
+      noticeDays: "Your Premium expires in {days} days",
+      noticeTomorrow: "Your Premium expires tomorrow",
+      noticeToday: "Your Premium expires today",
+      noticeBody: "On {date} you'll go back to the Free plan (3-day menu). You won't be charged automatically. If you renew now, the days are added to the ones you have left.",
+      noticeExpiredTitle: "Your Premium has expired",
+      noticeExpiredBody: "You're now on the Free plan (3-day menu). Renew whenever you like: no subscription, no automatic charge.",
+      noticeRenew: "Renew Premium",
+      noticeLater: "Not now",
       renewEarly: "If you buy another plan before the current one ends, the later end date is kept."
     }
   };

@@ -114,7 +114,25 @@
     }
   }
 
-  const API = { generateKeyPair, sign, issue, verify, expiryFor, daysLeft, endOf, isoDate, isValidExpiry };
+  /** Aviso de caducidad: días hasta la fecha final (0 = hoy) y tramo según warnDays,
+   *  0 = ya caducó (solo los 14 días siguientes), null = sin aviso. */
+  function noticeFor(expires, now = Date.now(), warnDays = [10, 5, 1]) {
+    if (!isValidExpiry(expires)) return null;
+    const left = daysLeft(expires, now);
+    if (left > 0) {
+      const days = left - 1; // hoy incluido en daysLeft; «caduca en X días»
+      const bands = [...warnDays].sort((a, b) => a - b);
+      const band = bands.find((d) => days <= d);
+      if (band === undefined) return null;
+      return { band, days };
+    }
+    const [y, m, d] = expires.split("-").map(Number);
+    const t = new Date(now);
+    const since = Math.round((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - Date.UTC(y, m - 1, d)) / DAY);
+    return since >= 1 && since <= 14 ? { band: 0, days: -since } : null;
+  }
+
+  const API = { generateKeyPair, sign, issue, verify, expiryFor, daysLeft, endOf, isoDate, isValidExpiry, noticeFor };
   root.SS_LICENSE = API;
   if (typeof module !== "undefined") module.exports = API;
 })(typeof globalThis !== "undefined" ? globalThis : this);

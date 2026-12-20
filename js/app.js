@@ -539,42 +539,43 @@
   }
 
   /**
-   * Comprueba el plan: pasa a Gratis si ha caducado (sin cobros) y
-   * muestra los avisos previos una sola vez por umbral.
+   * Comprueba el plan: pasa a Gratis si ha caducado (sin cobros).
+   * El aviso es una tarjeta en la pantalla principal, sin ventana que bloquee.
    */
   function checkPlan() {
     const lic = state.license;
     if (!lic || !licenseVerified) return; // aún sin verificar la firma: ni avisos ni caducidad
-    const left = LIC.daysLeft(lic.expires);
-    if (left <= 0) {
+    if (LIC.daysLeft(lic.expires) <= 0) {
       state.lastLicense = lic;
       state.license = null;
-      const key = lic.id + ":end";
-      const first = !state.notices[key];
-      state.notices[key] = true;
       save();
-      if (first) openModal(t("expiredTitle"), fmt(t("expiredBody"), { date: fmtDate(lic.expires) }), true);
       renderBanner();
       if (currentView !== "welcome") render(currentView);
       return;
     }
-    const due = CFG.warnDays.filter((d) => left <= d).sort((a, b) => a - b)[0];
-    if (due !== undefined && !state.notices[lic.id + ":" + due]) {
-      // Marca también los umbrales mayores para no encadenar avisos.
-      CFG.warnDays.forEach((d) => { if (d >= due) state.notices[lic.id + ":" + d] = true; });
-      save();
-      const body = left === 1 ? t("warnLastDay") : fmt(t("warnBanner"), { days: left, date: fmtDate(lic.expires) });
-      openModal(t("warnTitle"), body, true);
-    }
     renderBanner();
   }
 
+  // Tarjeta de aviso: tramos de CFG.warnDays (10/5/1) días y caducado (máx. 14 días).
+  // «Ahora no» la esconde hasta el siguiente tramo; nunca en bienvenida ni en Planes.
+  let noticeKey = "";
   function renderBanner() {
-    const lic = licenseVerified ? state.license : null;
-    const left = lic ? LIC.daysLeft(lic.expires) : 0;
-    const show_ = lic && left > 0 && left <= Math.max.apply(null, CFG.warnDays) && currentView !== "welcome" && currentView !== "plans";
-    $("planBanner").hidden = !show_;
-    if (show_) $("planBannerText").textContent = left === 1 ? t("warnLastDay") : fmt(t("warnBanner"), { days: left, date: fmtDate(lic.expires) });
+    const banner = $("planBanner");
+    let lic = null, notice = null;
+    if (licenseVerified && state.license) { lic = state.license; notice = LIC.noticeFor(lic.expires, Date.now(), CFG.warnDays); }
+    else if (state.lastLicense && !state.license) { lic = state.lastLicense; notice = LIC.noticeFor(lic.expires, Date.now(), CFG.warnDays); }
+    const key = lic && notice ? lic.id + ":card:" + notice.band : "";
+    const show_ = !!(notice && notice.band !== null && !state.notices[key] &&
+      currentView === "today" && state.profile);
+    banner.hidden = !show_;
+    noticeKey = show_ ? key : "";
+    if (!show_) return;
+    $("planBannerTitle").textContent = "⏰ " + (notice.band === 0 ? t("noticeExpiredTitle")
+      : notice.days === 0 ? t("noticeToday")
+      : notice.days === 1 ? t("noticeTomorrow")
+      : fmt(t("noticeDays"), { days: notice.days }));
+    $("planBannerText").textContent = notice.band === 0 ? t("noticeExpiredBody")
+      : fmt(t("noticeBody"), { date: fmtDate(lic.expires) });
   }
 
   function renderPlans() {
@@ -628,6 +629,10 @@
     claiming = true;
     const msg = $("codeMsg");
     pending(sessionId); // se guarda hasta tener respuesta definitiva: si se cierra la app, se reintenta al volver
+    // Si ya hay Premium, su código firmado va al servidor para que los días
+    // nuevos se sumen a los que quedan en vez de perderlos al renovar pronto.
+    if (state.license && !licenseVerified) await verifyStoredLicense();
+    const currentCode = licenseVerified && state.license ? state.license.code : "";
     msg.textContent = t("payProcessing");
     toast(t("payProcessing"));
     try {
@@ -636,7 +641,7 @@
           const res = await fetch(CFG.checkout.licenseApi.replace(/\/$/, "") + "/license", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sessionId })
+            body: JSON.stringify(currentCode ? { sessionId, currentCode } : { sessionId })
           });
           const data = await res.json().catch(() => ({}));
           if (res.ok && data.code) {
@@ -785,6 +790,11 @@
   }
 
   function bind() {
+    const laterBtn = $("planBannerLater");
+    if (laterBtn) laterBtn.addEventListener("click", () => {
+      if (noticeKey) { state.notices[noticeKey] = true; save(); }
+      renderBanner();
+    });
     const reloadBtn = $("reloadBtn");
     if (reloadBtn) reloadBtn.addEventListener("click", () => location.reload());
     $("startBtn").addEventListener("click", () => show(state.profile ? "today" : "profile"));

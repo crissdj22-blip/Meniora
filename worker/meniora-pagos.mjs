@@ -97,8 +97,39 @@ async function logStripeError(res) {
     (code ? " code=" + code : "") + (type ? " type=" + type : ""));
 }
 
-/** Lógica principal: identificador de compra de Stripe → código de activación. */
-export async function licenseForSession(sessionId, env, fetchFn = fetch) {
+function unb64url(str) {
+  const s = atob(str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4));
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
+/** Verifica un código actual con la clave pública derivada de la privada.
+ *  Devuelve { plan, expires, id } o null. Nunca acepta una fecha sin firmar. */
+export async function verifyCurrentCode(privateJwk, code) {
+  try {
+    const clean = String(code || "").trim().replace(/\s+/g, "");
+    const parts = clean.split(".");
+    if (parts.length !== 3 || parts[0] !== "SS1" || clean.length > 4096) return null;
+    const pub = { kty: privateJwk.kty, crv: privateJwk.crv, x: privateJwk.x, y: privateJwk.y, ext: true };
+    const key = await crypto.subtle.importKey("jwk", pub, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    const good = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key,
+      unb64url(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
+    if (!good) return null;
+    const payload = JSON.parse(new TextDecoder().decode(unb64url(parts[1])));
+    if (!payload || !PLANS[payload.p] || typeof payload.i !== "string" || !payload.i) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.e || "")) return null;
+    return { plan: payload.p, expires: payload.e, id: payload.i };
+  } catch (e) { return null; }
+}
+
+/** Lógica principal: identificador de compra de Stripe → código de activación.
+ *  Si llega el código Premium actual (firmado) y aún no ha caducado, los días
+ *  nuevos se suman desde su fecha final: renovar pronto no pierde días.
+ *  Tope anti-abuso: solo suma si la caducidad actual cae dentro de los 31 días
+ *  siguientes al pago y no es el código de esta misma compra, para que
+ *  reenviar la misma compra no pueda encadenar extensiones. */
+export async function licenseForSession(sessionId, env, fetchFn = fetch, currentCode = "") {
   if (!SESSION_RE.test(sessionId || "")) return { status: 400, body: { error: "invalid_id" } };
   if (!env.STRIPE_SECRET_KEY || !env.LICENSE_PRIVATE_JWK) return { status: 503, body: { error: "not_configured" } };
 
@@ -141,8 +172,17 @@ export async function licenseForSession(sessionId, env, fetchFn = fetch) {
     return { status: 402, body: { error: "wrong_amount" } };
   }
 
-  const expires = expiryFrom(s.created * 1000, PLANS[plan].days);
   const priv = typeof env.LICENSE_PRIVATE_JWK === "string" ? JSON.parse(env.LICENSE_PRIVATE_JWK) : env.LICENSE_PRIVATE_JWK;
+  let expires = expiryFrom(s.created * 1000, PLANS[plan].days);
+  const current = currentCode ? await verifyCurrentCode(priv, currentCode) : null;
+  if (current && current.id !== "st-" + sessionId.slice(-16)) {
+    const payDay = expiryFrom(s.created * 1000, 1); // día del pago
+    const cap = expiryFrom(s.created * 1000, 32);   // pago + 31 días
+    if (current.expires > payDay && current.expires <= cap) {
+      const [y, m, d] = current.expires.split("-").map(Number);
+      expires = isoDate(new Date(Date.UTC(y, m - 1, d + PLANS[plan].days)));
+    }
+  }
   const code = await signLicense(priv, { p: plan, e: expires, i: "st-" + sessionId.slice(-16) });
   return { status: 200, body: { code, plan, expires } };
 }
@@ -169,7 +209,7 @@ export default {
     if (req.method === "POST" && url.pathname === "/license") {
       try {
         const data = await req.json().catch(() => ({}));
-        const out = await licenseForSession(String(data.sessionId || "").trim(), env);
+        const out = await licenseForSession(String(data.sessionId || "").trim(), env, fetch, String(data.currentCode || ""));
         return new Response(JSON.stringify(out.body), { status: out.status, headers });
       } catch (e) {
         return new Response(JSON.stringify({ error: "server_error" }), { status: 500, headers });

@@ -58,3 +58,25 @@ test("rechaza fechas de caducidad imposibles o absurdas aunque la firma sea vál
     assert.strictEqual((await L.verify(publicJwk, code, ["year"])).ok, false, JSON.stringify(payload));
   }
 });
+
+test("aviso de caducidad: tramos 10/5/1, caducado 14 días y fuera de tramo no sale", () => {
+  const now = new Date(2026, 11, 20, 12).getTime(); // 20 dic 2026
+  assert.strictEqual(L.noticeFor("2026-12-31", now), null); // caduca en 11 días
+  assert.deepStrictEqual(L.noticeFor("2026-12-30", now), { band: 10, days: 10 });
+  assert.deepStrictEqual(L.noticeFor("2026-12-26", now), { band: 10, days: 6 });
+  assert.deepStrictEqual(L.noticeFor("2026-12-25", now), { band: 5, days: 5 });
+  assert.deepStrictEqual(L.noticeFor("2026-12-22", now), { band: 5, days: 2 });
+  assert.deepStrictEqual(L.noticeFor("2026-12-21", now), { band: 1, days: 1 }); // mañana
+  assert.deepStrictEqual(L.noticeFor("2026-12-20", now), { band: 1, days: 0 }); // hoy
+  assert.deepStrictEqual(L.noticeFor("2026-12-19", now), { band: 0, days: -1 }); // caducó ayer
+  assert.deepStrictEqual(L.noticeFor("2026-12-06", now), { band: 0, days: -14 });
+  assert.strictEqual(L.noticeFor("2026-12-05", now), null); // caducó hace 15 días
+  assert.strictEqual(L.noticeFor("basura", now), null);
+});
+
+test("los días de aviso se cambian en un solo sitio (warnDays)", () => {
+  const now = new Date(2026, 11, 20, 12).getTime();
+  assert.deepStrictEqual(L.noticeFor("2026-12-27", now, [7, 3, 1]), { band: 7, days: 7 });
+  assert.deepStrictEqual(L.noticeFor("2026-12-23", now, [7, 3, 1]), { band: 3, days: 3 });
+  assert.strictEqual(L.noticeFor("2026-12-28", now, [7, 3, 1]), null);
+});

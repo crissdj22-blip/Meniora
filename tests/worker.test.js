@@ -162,3 +162,32 @@ test("un fallo de Stripe se registra sin secretos y la respuesta es genérica", 
   assert.ok(!joined.includes(SID), "el registro no debe llevar el sessionId completo");
   assert.ok(!/rk_live/.test(joined), "el registro no debe llevar la clave");
 });
+
+test("renovar antes de caducar suma los días a los que quedan", async () => {
+  // Pago el 9 dic 2026 (trimestral, 90 días); Premium actual hasta el 16 dic.
+  const current = await L.sign(keys.privateJwk, { p: "month", e: "2026-12-16", i: "viejo1" });
+  const out = await W.licenseForSession(SID, env(), fakeStripe(sess()), current);
+  assert.strictEqual(out.status, 200);
+  assert.strictEqual(out.body.expires, "2027-03-16"); // 16 dic + 90 días, sin perder los 7
+});
+
+test("sin código actual, caducado, falso o de la misma compra no suma", async () => {
+  const base = "2027-03-08";
+  const expired = await L.sign(keys.privateJwk, { p: "month", e: "2026-12-01", i: "viejo2" });
+  assert.strictEqual((await W.licenseForSession(SID, env(), fakeStripe(sess()), expired)).body.expires, base);
+  assert.strictEqual((await W.licenseForSession(SID, env(), fakeStripe(sess()), "SS1.falso.falso")).body.expires, base);
+  const same = await L.sign(keys.privateJwk, { p: "quarter", e: "2026-12-16", i: "st-" + SID.slice(-16) });
+  assert.strictEqual((await W.licenseForSession(SID, env(), fakeStripe(sess()), same)).body.expires, base);
+  const far = await L.sign(keys.privateJwk, { p: "year", e: "2027-06-01", i: "viejo3" });
+  assert.strictEqual((await W.licenseForSession(SID, env(), fakeStripe(sess()), far)).body.expires, base);
+});
+
+test("renovar desde el primer aviso (10 días) suma también en el plan anual", async () => {
+  // Pago anual el 9 dic 2026; Premium actual hasta el 19 dic (10 días después).
+  const current = await L.sign(keys.privateJwk, { p: "year", e: "2026-12-19", i: "viejo4" });
+  const out = await W.licenseForSession(SID, env(), fakeStripe(sess({
+    amount_total: 1999,
+    line_items: { data: [{ quantity: 1, price: price({ lookup_key: "meniora_year", unit_amount: 1999 }) }] }
+  })), current);
+  assert.strictEqual(out.body.expires, "2027-12-19"); // 19 dic 2026 + 365 días
+});
